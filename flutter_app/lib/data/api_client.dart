@@ -17,6 +17,12 @@ class ApiException implements Exception {
 
 typedef TokenProvider = Future<String?> Function();
 
+final _curlyApostrophe = RegExp('(?<=[A-Za-z])\u2019|\u2018(?=[A-Za-z])');
+
+/// Curly apostrophes in Latin text (I’m, couldn’t) as the plain one. The app's font draws
+/// U+2018/U+2019 as full-width CJK punctuation, which leaves a gap in the middle of the word.
+String plainApostrophes(String text) => text.replaceAll(_curlyApostrophe, "'");
+
 /// JSON over HTTP to /api. On the web the API is served from the same origin as the app.
 ///
 /// Every failure reaches callers as an [ApiException]: no answer within [timeout] or no
@@ -128,7 +134,7 @@ class ApiClient {
     final Object? decoded;
     try {
       final text = utf8.decode(response.bodyBytes);
-      decoded = text.isEmpty ? null : jsonDecode(text);
+      decoded = text.isEmpty ? null : jsonDecode(plainApostrophes(text));
     } on FormatException {
       final status = response.statusCode;
       throw ApiException(
