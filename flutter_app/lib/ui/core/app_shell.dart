@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../features/assistant_panel.dart';
 import '../features/explore_page.dart';
 import '../../domain/keys.dart';
-import '../features/post_cards.dart' show categoryName, startSharing;
+import '../features/post_cards.dart' show boardTint, categoryName, startSharing;
 import 'design_system.dart';
 import 'layout.dart';
 import 'motion.dart';
@@ -562,6 +562,8 @@ class _Sidebar extends StatelessWidget {
                 if (key != 'all' && key != 'official')
                   _BoardItem(
                     key: Key('side-board-$key'),
+                    icon: boardIcon(key),
+                    tint: boardTint(key),
                     label: categoryName(vm, key),
                     selected: board == key,
                     onTap: () => context.go('/explore?cat=$key'),
@@ -672,10 +674,14 @@ class _SidebarItem extends StatelessWidget {
 class _BoardItem extends StatelessWidget {
   const _BoardItem({
     super.key,
+    required this.icon,
+    required this.tint,
     required this.label,
     required this.selected,
     required this.onTap,
   });
+  final String icon;
+  final Color tint;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -700,15 +706,8 @@ class _BoardItem extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: selected ? Palette.moss : Palette.edge,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
+                  AppIcon(icon, size: 19, color: tint, strokeWidth: 2),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Text(
                       label,
