@@ -123,12 +123,21 @@ class _BoardCard extends StatelessWidget {
         key: Key('board-card-$boardKey'),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
         onTap: () => context.go(ExplorePage.location(boardKey, '', sort)),
-        child: SizedBox(
-          width: double.infinity,
-          child: Text(
-            categoryName(vm, boardKey),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
+        child: Row(
+          children: [
+            // The board's own icon and colour, as on its posts.
+            AppIcon(boardIcon(boardKey), size: 26, color: boardTint(boardKey)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                categoryName(vm, boardKey),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
