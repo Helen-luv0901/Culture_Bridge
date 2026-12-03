@@ -190,7 +190,12 @@ class _Procedures extends StatelessWidget {
                 TextSpan(text: vm.pair('待辦證件 ', 'To get done ')),
                 TextSpan(
                   text: '${doing.length}',
-                  style: const TextStyle(color: Palette.moss),
+                  style: const TextStyle(
+                    color: Palette.moss,
+                    fontFamily: pixelFont,
+                    fontFamilyFallback: [appFont],
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
               ],
             ),
