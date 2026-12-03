@@ -262,6 +262,8 @@ const _iconPaths = {
   'transit': '<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M8 20l1-3M16 20l-1-3"/>',
   'study': '<path d="M12 7c-2-1.6-5-2-8-1.5v12c3-.5 6-.1 8 1.5 2-1.6 5-2 8-1.5v-12c-3-.5-6-.1-8 1.5z"/><path d="M12 7v12"/>',
   'culture': '<path d="M4 9.5 12 5l8 4.5M5 9.5h14M6.5 9.5V17M10 9.5V17M14 9.5V17M17.5 9.5V17M4.5 19.5h15M5.500 17h13"/>',
+  'difference':
+      '<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>',
   'send': '<path d="M5 12h14M13 6l6 6-6 6"/>',
   'guide': '<path d="M7 4.5h10.5c.6 0 1 .4 1 1v13c0 .6-.4 1-1 1H7c-.8 0-1.5-.7-1.5-1.5v-12c0-.8.7-1.5 1.5-1.5z"/><path d="M9 9.2l1.2 1.2 2.3-2.4M9 14.2l1.2 1.2 2.3-2.4M14.6 9.5h1.6M14.6 14.5h1.6"/>',
 };
@@ -742,6 +744,9 @@ class NoteChip extends StatelessWidget {
     ),
   );
 }
+
+/// The icon for a board; one without its own drawing gets the boards icon, never a blank.
+String boardIcon(String key) => _iconPaths.containsKey(key) ? key : 'boards';
 
 /// A board as a square icon tile with its name under it: purple when chosen.
 class BoardTile extends StatelessWidget {

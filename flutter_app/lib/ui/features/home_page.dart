@@ -93,7 +93,7 @@ class _HomePageState extends State<HomePage> {
                       padding: const EdgeInsets.only(right: 4),
                       child: BoardTile(
                         key: Key('home-board-$key'),
-                        icon: key,
+                        icon: boardIcon(key),
                         label: categoryName(vm, key),
                         selected: _category == key,
                         onTap: () => setState(() => _category = key),
