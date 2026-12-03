@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../domain/api_models.dart';
 import '../../domain/keys.dart';
+import '../../domain/models.dart';
 import '../core/design_system.dart';
 import '../core/layout.dart';
 import '../core/loading.dart';
@@ -28,8 +28,7 @@ class _HomePageState extends State<HomePage> {
     return FlowBody(
       gap: 18,
       children: [
-        // What there is to do comes first: the procedures as a timeline, the one the
-        // student is in the middle of on top.
+        // What the student is in the middle of comes first; nothing until 我要辦理 is pressed.
         const _Procedures(),
         // Asking opens the assistant.
         Material(
@@ -219,156 +218,102 @@ class _Feed extends StatelessWidget {
   }
 }
 
-/// The procedures on Home, as a day planner draws a day: one coloured pill per procedure,
-/// joined by a line, the one in progress first and taller, a round check at the end of
-/// each row.
+/// 待辦證件: the procedures the student pressed 我要辦理 on, drawn as a day planner draws a
+/// day: one coloured pill per procedure, joined by a line. Nothing shows until one is started.
 class _Procedures extends StatelessWidget {
   const _Procedures();
-
-  /// Rows shown on Home; the rest are one tap away.
-  static const _shown = 5;
   @override
   Widget build(BuildContext context) {
     final vm = BridgeScope.of(context);
-    return ResourceView<List<ActionSummary>>(
-      resource: (vm) => vm.actions,
-      load: (vm) => vm.loadActions(),
-      builder: (context, actions) {
-        if (actions.isEmpty) return const SizedBox.shrink();
-        // Colours and icons stay with the procedure, whatever order the rows are in.
-        final place = {for (final (i, a) in actions.indexed) a.id: i};
-        int rank(ActionSummary a) => vm.procedureProgress(a.id) != null
-            ? 0
-            : vm.procedureStamped(a.id) != null
-            ? 2
-            : 1;
-        final rows = [...actions]
-          ..sort((a, b) {
-            final byState = rank(a).compareTo(rank(b));
-            return byState != 0
-                ? byState
-                : place[a.id]!.compareTo(place[b.id]!);
-          });
-        final shown = rows.take(_shown).toList();
-        final done = actions
-            .where((a) => vm.procedureStamped(a.id) != null)
-            .length;
-        return Column(
-          key: const Key('home-procedures'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              headingLevel: 2,
-              child: Text.rich(
+    final doing = vm.proceduresInProgress.toList();
+    if (doing.isEmpty) return const SizedBox.shrink();
+    return Column(
+      key: const Key('home-procedures'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          headingLevel: 2,
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: vm.pair('待辦證件 ', 'To get done ')),
                 TextSpan(
-                  children: [
-                    TextSpan(text: vm.pair('要辦的手續 ', 'Things to get done ')),
-                    TextSpan(
-                      text: '$done/${actions.length}',
-                      style: const TextStyle(color: Palette.moss),
-                    ),
-                  ],
+                  text: '${doing.length}',
+                  style: const TextStyle(color: Palette.moss),
                 ),
-                style: displayStyle(28),
-              ),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              vm.pair(
-                '從官方公告整理，一步一步照著做。',
-                'Step by step, put together from official notices.',
-              ),
-              style: mutedStyle.copyWith(fontSize: 14),
-            ),
-            const SizedBox(height: 14),
-            Sheet(
-              padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, a) in shown.indexed)
-                    _ProcedureStop(
-                      action: a,
-                      color: Palette.tint(place[a.id]!),
-                      first: i == 0,
-                      last: i == shown.length - 1,
-                    ),
-                  if (rows.length > shown.length)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton(
-                        key: const Key('home-procedures-all'),
-                        onPressed: () => context.go('/faqs'),
-                        child: Text(
-                          vm.pair(
-                            '看全部 ${rows.length} 項',
-                            'See all ${rows.length}',
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
+            style: displayStyle(28),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Sheet(
+          padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, entry) in doing.indexed)
+                _ProcedureStop(
+                  id: entry.key,
+                  progress: entry.value,
+                  color: Palette.tint(i),
+                  first: i == 0,
+                  last: i == doing.length - 1,
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
 /// The icon for a procedure, from the words in its name.
-String procedureIcon(ActionSummary action) {
-  final name = '${action.title.zh} ${action.title.en} ${action.slug}'
-      .toLowerCase();
-  for (final (icon, words) in const [
+String procedureIcon(String name) {
+  final words = name.toLowerCase();
+  for (final (icon, any) in const [
     ('heart', ['健保', '保險', 'health', 'insurance']),
     ('work', ['工作', '打工', 'work']),
-    ('bank', ['銀行', '開戶', '帳戶', 'bank', 'account']),
-    ('phone', ['手機', '門號', 'sim', 'phone']),
-    ('study', ['報到', '註冊', '學生證', 'enrol', 'registration']),
-    ('card', ['居留', '簽證', '證', 'arc', 'permit', 'visa']),
+    ('bank', ['銀行', '開戶', '帳戶', 'bank']),
+    ('phone', ['手機', '門號', 'sim card', 'phone']),
+    ('card', ['居留', '簽證', 'arc', 'permit', 'visa']),
+    ('study', ['報到', '註冊', '學生證', 'enrol']),
   ]) {
-    if (words.any(name.contains)) return icon;
+    if (any.any(words.contains)) return icon;
   }
   return 'guide';
 }
 
-/// One procedure on the timeline. The whole row opens it.
+/// One procedure being done: its name and how far along it is. The whole row opens it.
 class _ProcedureStop extends StatelessWidget {
   const _ProcedureStop({
-    required this.action,
+    required this.id,
+    required this.progress,
     required this.color,
     required this.first,
     required this.last,
   });
-  final ActionSummary action;
+  final String id;
+  final ProcedureProgress progress;
   final Color color;
   final bool first;
   final bool last;
   @override
   Widget build(BuildContext context) {
     final vm = BridgeScope.of(context);
-    final progress = vm.procedureProgress(action.id);
-    final stamped = vm.procedureStamped(action.id) != null;
-    final doing = progress != null;
-    final pill = doing ? 76.0 : 46.0;
-    final title = action.title.of(vm.english);
+    final title = progress.title(vm.english);
+    final done = progress.done.length, total = progress.total;
     return Semantics(
       button: true,
       label: [
         title,
-        if (doing) vm.pair('目前辦理中', 'In progress'),
-        if (stamped) vm.pair('已辦理', 'Done'),
+        vm.pair('目前辦理中', 'In progress'),
+        vm.pair('已完成 $done / $total 個步驟', '$done of $total steps done'),
       ].join(', '),
       child: FocusInk(
-        key: Key(
-          doing
-              ? 'home-in-progress-${action.id}'
-              : 'home-procedure-${action.id}',
-        ),
-        onTap: () => openProcedure(context, action.id),
+        key: Key('home-in-progress-$id'),
+        onTap: () => openProcedure(context, id),
         ringRadius: const BorderRadius.all(Radius.circular(Radii.card)),
         child: ExcludeSemantics(
           child: Stack(
@@ -389,15 +334,15 @@ class _ProcedureStop extends StatelessWidget {
                   children: [
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: stamped ? Palette.muted : color,
+                        color: color,
                         borderRadius: BorderRadius.circular(Radii.pill),
                       ),
                       child: SizedBox(
                         width: 46,
-                        height: pill,
+                        height: 64,
                         child: Center(
                           child: AppIcon(
-                            procedureIcon(action),
+                            procedureIcon('${progress.zh} ${progress.en}'),
                             size: 23,
                             color: Palette.onMoss,
                             strokeWidth: 1.9,
@@ -410,54 +355,53 @@ class _ProcedureStop extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (doing)
-                            Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: vm.pair('目前辦理中', 'In progress'),
-                                    style: TextStyle(
-                                      color: color,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: vm.pair('目前辦理中', 'In progress'),
+                                  style: TextStyle(
+                                    color: color,
+                                    fontWeight: FontWeight.w700,
                                   ),
-                                  TextSpan(
-                                    text: vm.pair(
-                                      '・已完成 ${progress.done.length} / ${progress.total} 個步驟',
-                                      ' · ${progress.done.length} of ${progress.total} steps',
-                                    ),
+                                ),
+                                TextSpan(
+                                  text: vm.pair(
+                                    '・已完成 $done / $total 個步驟',
+                                    ' · $done of $total steps',
                                   ),
-                                ],
-                              ),
-                              style: mutedStyle,
-                            )
-                          else
-                            Text(
-                              stamped
-                                  ? vm.pair('已辦理', 'Done')
-                                  : vm.pair('官方整理', 'From official notices'),
-                              style: mutedStyle,
+                                ),
+                              ],
                             ),
+                            style: mutedStyle,
+                          ),
                           const SizedBox(height: 1),
                           Text(
                             title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 17,
                               height: 1.4,
                               fontWeight: FontWeight.w700,
-                              color: stamped ? Palette.muted : Palette.ink,
-                              decoration: stamped
-                                  ? TextDecoration.lineThrough
-                                  : TextDecoration.none,
+                              color: Palette.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(Radii.pill),
+                            child: LinearProgressIndicator(
+                              value: total == 0 ? 1 : done / total,
+                              minHeight: 6,
+                              backgroundColor: Palette.oat,
+                              color: color,
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 10),
-                    CheckDot(on: stamped),
+                    const AppIcon('chevron', size: 18, color: Palette.control),
                     const SizedBox(width: 4),
                   ],
                 ),
