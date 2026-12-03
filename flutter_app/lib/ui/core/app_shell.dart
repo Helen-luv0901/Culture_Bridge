@@ -934,25 +934,32 @@ class _BottomTabsState extends State<_BottomTabs>
                         child: Semantics(
                           button: true,
                           label: vm.pair('發文', 'Write a post'),
-                          child: Material(
-                            color: Palette.moss,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: InkWell(
-                              key: const Key('nav-share'),
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () => startSharing(context),
-                              child: const ExcludeSemantics(
-                                child: SizedBox(
-                                  width: 52,
-                                  height: 44,
-                                  child: Center(
-                                    child: AppIcon(
-                                      'add',
-                                      size: 22,
-                                      color: Palette.onMoss,
-                                      strokeWidth: 2.4,
+                          child: RaisedEdge(
+                            raised: true,
+                            child: Material(
+                              color: Palette.moss,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  Radii.control,
+                                ),
+                              ),
+                              child: InkWell(
+                                key: const Key('nav-share'),
+                                borderRadius: BorderRadius.circular(
+                                  Radii.control,
+                                ),
+                                onTap: () => startSharing(context),
+                                child: const ExcludeSemantics(
+                                  child: SizedBox(
+                                    width: 52,
+                                    height: 44,
+                                    child: Center(
+                                      child: AppIcon(
+                                        'add',
+                                        size: 22,
+                                        color: Palette.onMoss,
+                                        strokeWidth: 2.4,
+                                      ),
                                     ),
                                   ),
                                 ),

@@ -5,6 +5,7 @@ import '../../domain/keys.dart';
 import '../core/design_system.dart';
 import '../core/layout.dart';
 import '../core/loading.dart';
+import 'assistant_panel.dart';
 import 'post_cards.dart';
 
 /// Home, like a forum's front page: the boards, then students' posts as cards, newest or
@@ -25,6 +26,60 @@ class _HomePageState extends State<HomePage> {
     return FlowBody(
       gap: 22,
       children: [
+        // Asking is the first thing on the page: it opens the assistant.
+        Material(
+          color: Palette.high,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.card),
+            side: const BorderSide(color: Palette.oat),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Semantics(
+            button: true,
+            child: FocusInk(
+              key: const Key('home-ask'),
+              onTap: () => openAssistantFor(context),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 7, 7, 7),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        vm.pair(
+                          '有問題？直接問，中英文都行',
+                          'Stuck? Ask in English or Chinese',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: Palette.muted,
+                        ),
+                      ),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Palette.moss,
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(Radii.control),
+                        ),
+                      ),
+                      child: SizedBox.square(
+                        dimension: 40,
+                        child: Center(
+                          child: AppIcon(
+                            'send',
+                            size: 20,
+                            color: Palette.onMoss,
+                            strokeWidth: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
         Semantics(
           label: vm.pair('看板', 'Boards'),
           container: true,
@@ -35,10 +90,10 @@ class _HomePageState extends State<HomePage> {
                 for (final key in categoryLabels.keys)
                   if (key != 'official')
                     Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: NoteChip(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: BoardTile(
                         key: Key('home-board-$key'),
-                        dense: true,
+                        icon: key,
                         label: categoryName(vm, key),
                         selected: _category == key,
                         onTap: () => setState(() => _category = key),
