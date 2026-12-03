@@ -326,7 +326,7 @@ const _linePaths = {
   'add': '<path d="M5 12h14m-7-7v14"/>',
   'guide': '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2m4 7h4m-4 5h4m-8-5h.01M8 16h.01"/>',
   'all': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18m6-18v18"/>',
-  'life': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  'life': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
   'food': '<path d="M10 2v2m4-2v2m2 4a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1M6 2v2"/>',
   'housing': '<path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/>',
   'transit': '<path d="M8 6v6m7-6v6M2 12h19.6M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
@@ -570,9 +570,13 @@ class FocusInk extends StatefulWidget {
     this.ringRadius = const BorderRadius.all(Radius.circular(Radii.card)),
     this.customBorder,
     this.focusable = true,
+    this.inkColor,
   });
   final Widget child;
   final VoidCallback? onTap;
+
+  /// The colour the row takes while pointed at or pressed; Material's grey if null.
+  final Color? inkColor;
   final BorderRadius ringRadius;
   final ShapeBorder? customBorder;
   final bool focusable;
@@ -588,6 +592,9 @@ class _FocusInkState extends State<FocusInk> {
     child: InkWell(
       onTap: widget.onTap,
       customBorder: widget.customBorder,
+      hoverColor: widget.inkColor?.withValues(alpha: 0.12),
+      highlightColor: widget.inkColor?.withValues(alpha: 0.28),
+      splashColor: widget.inkColor?.withValues(alpha: 0.28),
       canRequestFocus: widget.focusable,
       excludeFromSemantics: !widget.focusable,
       onFocusChange: (focused) => setState(() => _focused = focused),

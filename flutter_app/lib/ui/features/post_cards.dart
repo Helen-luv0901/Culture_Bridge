@@ -137,7 +137,7 @@ const _boardTints = {
   'food': Color(0xFFB45F06),
   'housing': Color(0xFFC2317A),
   'transit': Color(0xFFD0342C),
-  'study': Color(0xFF8E3DF2),
+  'study': Color(0xFF8A6A00),
   'culture': Color(0xFF0B7F78),
   'difference': Color(0xFF3D8527),
 };
