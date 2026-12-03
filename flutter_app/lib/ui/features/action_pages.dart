@@ -515,9 +515,8 @@ class _StepRow extends StatelessWidget {
                 child: Text(
                   '${step.position}',
                   style: const TextStyle(
-                    fontFamily: pixelFont,
-                    fontFamilyFallback: [appFont],
-                    fontSize: 22,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
                     color: Palette.onMoss,
                     height: 1,
                   ),

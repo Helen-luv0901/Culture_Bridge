@@ -64,10 +64,6 @@ abstract final class Palette {
 /// labels) names it again, or that text falls back to Roboto, which has no Chinese.
 const appFont = 'NotoSansTC';
 
-/// Pixel numerals for counts and step numbers: digits only, cut from Cubic 11 (SIL OFL,
-/// see third_party/Cubic11-OFL.txt).
-const pixelFont = 'PixelNum';
-
 /// Corner radii: soft, so cards and posts don't feel sharp.
 abstract final class Radii {
   static const card = 16.0, control = 12.0, pill = 999.0;

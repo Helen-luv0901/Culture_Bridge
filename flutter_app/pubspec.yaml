@@ -42,7 +42,3 @@ flutter:
     - family: NotoSansTC
       fonts:
         - asset: assets/fonts/NotoSansTC-Subset.ttf
-    # Digits only, cut from Cubic 11 (SIL OFL): counts and step numbers.
-    - family: PixelNum
-      fonts:
-        - asset: assets/fonts/PixelNum.ttf
