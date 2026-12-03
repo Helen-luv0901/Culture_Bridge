@@ -20,6 +20,15 @@ Matcher apiError(int status, String code) => isA<ApiException>()
     .having((e) => e.code, 'code', code);
 
 void main() {
+  test('curly apostrophes in Latin words become plain ones', () {
+    expect(
+      plainApostrophes('I\u2019m here, couldn\u2019t'),
+      "I'm here, couldn't",
+    );
+    expect(plainApostrophes('\u2018quote'), "'quote");
+    expect(plainApostrophes('中文\u2019引號\u2018'), '中文\u2019引號\u2018');
+  });
+
   test('An HTML error page from a proxy is an ApiException, not a crash', () {
     final api = clientFor(
       (_) async => http.Response('<html>502 Bad Gateway</html>', 502),
