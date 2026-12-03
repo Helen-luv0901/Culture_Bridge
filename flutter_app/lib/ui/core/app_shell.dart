@@ -742,6 +742,12 @@ class AppIconSlot extends StatelessWidget {
   );
 }
 
+/// The write button is an arch too.
+const _shareArch = BorderRadius.vertical(
+  top: Radius.circular(21),
+  bottom: Radius.circular(10),
+);
+
 class _BottomTabs extends StatefulWidget {
   const _BottomTabs({required this.index, required this.onTap});
 
@@ -912,13 +918,11 @@ class _BottomTabsState extends State<_BottomTabs>
                   animation: _motion,
                   builder: (context, child) =>
                       Positioned.fromRect(rect: _shown!, child: child!),
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      key: const Key('nav-indicator'),
-                      decoration: BoxDecoration(
-                        color: Palette.paleMoss,
-                        borderRadius: BorderRadius.circular(Radii.pill),
-                      ),
+                  // The current tab sits under the bridge's arc (it slides from tab to tab).
+                  child: const IgnorePointer(
+                    child: CustomPaint(
+                      key: Key('nav-indicator'),
+                      painter: BridgeArcPainter(lift: 1, inset: .1),
                     ),
                   ),
                 ),
@@ -936,18 +940,15 @@ class _BottomTabsState extends State<_BottomTabs>
                           label: vm.pair('發文', 'Write a post'),
                           child: RaisedEdge(
                             raised: true,
+                            radius: _shareArch,
                             child: Material(
                               color: Palette.moss,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  Radii.control,
-                                ),
+                                borderRadius: _shareArch,
                               ),
                               child: InkWell(
                                 key: const Key('nav-share'),
-                                borderRadius: BorderRadius.circular(
-                                  Radii.control,
-                                ),
+                                borderRadius: _shareArch,
                                 onTap: () => startSharing(context),
                                 child: const ExcludeSemantics(
                                   child: SizedBox(

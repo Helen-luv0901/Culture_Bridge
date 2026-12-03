@@ -145,9 +145,9 @@ class StudentPostCard extends StatelessWidget {
       decoration: paperShadow,
       child: Material(
         color: Palette.high,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.card),
-          side: const BorderSide(color: Palette.oat),
+        shape: const RoundedRectangleBorder(
+          borderRadius: Radii.arch,
+          side: BorderSide(color: Palette.oat),
         ),
         clipBehavior: Clip.antiAlias,
         // The title is the card's button for keyboards and screen readers; the rest

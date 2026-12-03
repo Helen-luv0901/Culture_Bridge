@@ -477,6 +477,24 @@ void main() {
     expect(find.text('已備妥 1 / 2'), findsOneWidget);
   });
 
+  testWidgets('A procedure is stamped once every document is ticked', (
+    tester,
+  ) async {
+    await mount(tester, '/actions/arc', const Size(375, 2400));
+    FilledButton stamp() =>
+        tester.widget(find.byKey(const Key('procedure-stamp')));
+    expect(stamp().onPressed, isNull);
+    await tap(tester, find.byKey(const Key('document-0')));
+    await tap(tester, find.byKey(const Key('document-1')));
+    expect(stamp().onPressed, isNotNull);
+    await tap(tester, find.byKey(const Key('procedure-stamp')));
+    expect(find.byKey(const Key('procedure-stamped')), findsOneWidget);
+    expect(find.text('已辦理'), findsOneWidget);
+    await tap(tester, find.byKey(const Key('procedure-unstamp')));
+    expect(find.byKey(const Key('procedure-stamped')), findsNothing);
+    expect(find.byKey(const Key('procedure-stamp')), findsOneWidget);
+  });
+
   testWidgets('A procedure is a card to read, with nothing to start', (
     tester,
   ) async {

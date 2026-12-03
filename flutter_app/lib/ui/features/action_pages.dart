@@ -5,6 +5,7 @@ import 'package:url_launcher/link.dart';
 import '../../domain/api_models.dart';
 import '../core/design_system.dart';
 import '../core/loading.dart';
+import '../core/motion.dart';
 import '../view_models/bridge_view_model.dart';
 import 'faq_pages.dart';
 import 'post_cards.dart';
@@ -122,10 +123,12 @@ class _ProcedureRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = BridgeScope.of(context);
     final read = vm.isRead('guide:${action.id}');
+    final stamped = vm.procedureStamped(action.id) != null;
     final meta = [
       vm.pair('辦理證件', 'Procedure'),
       if (action.publishedAt != null) formatDate(action.publishedAt),
       if (read) vm.pair('已看過', 'Read'),
+      if (stamped) vm.pair('已辦理', 'Done'),
     ].join(' · ');
     return InkWell(
       key: Key('procedure-row-${action.id}'),
@@ -155,6 +158,7 @@ class _ProcedureRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
+              if (stamped) ...[const _MiniSeal(), const SizedBox(width: 6)],
               const AppIcon('chevron', size: 18, color: Palette.control),
             ],
           ),
@@ -245,6 +249,11 @@ class _ActionDetailState extends State<_ActionDetail> {
           _Steps(steps: detail.steps, sources: detail.sources),
         if (detail.documents.isNotEmpty)
           _Documents(actionId: action.id, documents: detail.documents),
+        _Finish(
+          actionId: action.id,
+          title: action.title.of(vm.english),
+          documents: detail.documents.length,
+        ),
         _Sources(sources: detail.sources, checked: _checked(vm)),
         _RelatedFaqs(actionId: action.id),
       ],
@@ -443,6 +452,236 @@ class _Steps extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The small stamp on a finished procedure's row.
+class _MiniSeal extends StatelessWidget {
+  const _MiniSeal();
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: Palette.moss, width: 1.5),
+      ),
+      child: const Icon(Icons.check, size: 18, color: Palette.moss),
+    ),
+  );
+}
+
+/// The end of a procedure: once every document is ticked, the student stamps it as done,
+/// like the entry stamp in a passport.
+class _Finish extends StatelessWidget {
+  const _Finish({
+    required this.actionId,
+    required this.title,
+    required this.documents,
+  });
+  final String actionId;
+  final String title;
+  final int documents;
+  @override
+  Widget build(BuildContext context) {
+    final vm = BridgeScope.of(context);
+    final at = vm.procedureStamped(actionId);
+    if (at != null) {
+      return NoteCard(
+        key: const Key('procedure-stamped'),
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
+        child: Column(
+          children: [
+            StampSeal(
+              key: ValueKey(at),
+              label: vm.pair('已辦理', 'DONE'),
+              date: formatDate(at),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              vm.pair('辦好了：$title', 'Done: $title'),
+              style: displayStyle(16),
+              textAlign: TextAlign.center,
+            ),
+            TextButton(
+              key: const Key('procedure-unstamp'),
+              onPressed: () => vm.unstampProcedure(actionId),
+              child: Text(vm.pair('取消蓋章', 'Remove the stamp')),
+            ),
+          ],
+        ),
+      );
+    }
+    final left = documents - vm.documentsReady(actionId);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton(
+          key: const Key('procedure-stamp'),
+          onPressed: left > 0 ? null : () => vm.stampProcedure(actionId),
+          child: Text(vm.pair('全部辦好了，蓋章', 'All done, stamp it')),
+        ),
+        if (left > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              vm.pair(
+                '還有 $left 份文件沒勾。都備妥、辦完之後就能蓋章。',
+                '$left documents are still unticked. Tick them all and finish, then stamp.',
+              ),
+              style: mutedStyle,
+              textAlign: TextAlign.center,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A round ink stamp that comes down onto the page: it drops from large to its size, lands
+/// with a small squash, and a ring of ink spreads from it. With less motion it is just there.
+class StampSeal extends StatefulWidget {
+  const StampSeal({super.key, required this.label, required this.date});
+  final String label;
+  final String date;
+  static const size = 148.0;
+  @override
+  State<StampSeal> createState() => _StampSealState();
+}
+
+class _StampSealState extends State<StampSeal>
+    with SingleTickerProviderStateMixin {
+  late final _drop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 560),
+  );
+  var _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (Motion.reduced(context)) {
+      _drop.value = 1;
+    } else {
+      _drop.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _drop.dispose();
+    super.dispose();
+  }
+
+  /// The moment the stamp touches the paper.
+  static const _hit = 0.55;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '${widget.label} ${widget.date}',
+    child: ExcludeSemantics(
+      child: AnimatedBuilder(
+        animation: _drop,
+        builder: (context, child) {
+          final t = _drop.value;
+          final scale = t < _hit
+              ? 2.3 + (0.9 - 2.3) * Curves.easeIn.transform(t / _hit)
+              : 0.9 + 0.1 * Motion.easeOut.transform((t - _hit) / (1 - _hit));
+          final after = t < _hit ? 0.0 : (t - _hit) / (1 - _hit);
+          return SizedBox.square(
+            dimension: StampSeal.size,
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                if (after > 0 && after < 1)
+                  Transform.scale(
+                    scale: 1 + 0.4 * Motion.easeOut.transform(after),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Palette.moss.withValues(
+                            alpha: 0.35 * (1 - after),
+                          ),
+                          width: 3,
+                        ),
+                      ),
+                      child: const SizedBox.square(dimension: StampSeal.size),
+                    ),
+                  ),
+                Opacity(
+                  opacity: (t / 0.3).clamp(0.0, 1.0),
+                  child: Transform.scale(scale: scale, child: child),
+                ),
+              ],
+            ),
+          );
+        },
+        child: CustomPaint(
+          painter: const _SealPainter(),
+          child: SizedBox.square(
+            dimension: StampSeal.size,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  'CULTURE BRIDGE',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.6,
+                    color: Palette.moss,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.label,
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    color: Palette.moss,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.date,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                    color: Palette.moss,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The stamp's two rings.
+class _SealPainter extends CustomPainter {
+  const _SealPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    final ring = Paint()
+      ..color = Palette.moss
+      ..style = PaintingStyle.stroke;
+    canvas.drawCircle(centre, size.width / 2 - 2, ring..strokeWidth = 3.5);
+    canvas.drawCircle(centre, size.width / 2 - 9, ring..strokeWidth = 1.5);
+  }
+
+  @override
+  bool shouldRepaint(_SealPainter old) => false;
 }
 
 /// 要帶的文件: a checklist to tick before going.

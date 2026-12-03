@@ -31,6 +31,12 @@ const appFont = 'NotoSansTC';
 /// Corner radii: soft, so cards and posts don't feel sharp.
 abstract final class Radii {
   static const card = 16.0, control = 12.0, pill = 999.0;
+
+  /// The bridge's arch: cards and tiles are rounder on top than below.
+  static const arch = BorderRadius.vertical(
+    top: Radius.circular(24),
+    bottom: Radius.circular(12),
+  );
 }
 
 class BridgeScope extends InheritedNotifier<BridgeViewModel> {
@@ -199,14 +205,20 @@ ThemeData bridgeTheme() => ThemeData(
 
 /// The solid lower edge under the main button; it goes when the button is pressed or off.
 class RaisedEdge extends StatelessWidget {
-  const RaisedEdge({super.key, required this.raised, this.child});
+  const RaisedEdge({
+    super.key,
+    required this.raised,
+    this.radius = const BorderRadius.all(Radius.circular(Radii.control)),
+    this.child,
+  });
   final bool raised;
+  final BorderRadius radius;
   final Widget? child;
   static const depth = 3.0;
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      borderRadius: const BorderRadius.all(Radius.circular(Radii.control)),
+      borderRadius: radius,
       boxShadow: [
         if (raised)
           const BoxShadow(color: Palette.mossDeep, offset: Offset(0, depth)),
@@ -436,9 +448,7 @@ class _GridPainter extends CustomPainter {
 }
 
 /// Cards sit flat on the ground: a hairline, no shadow.
-const paperShadow = BoxDecoration(
-  borderRadius: BorderRadius.all(Radius.circular(Radii.card)),
-);
+const paperShadow = BoxDecoration(borderRadius: Radii.arch);
 
 /// A cream card on the paper: rounded, a hairline and a soft shadow. [read] keeps it (titles
 /// dim instead).
@@ -471,7 +481,7 @@ class NoteCard extends StatelessWidget {
     child: Material(
       color: color ?? (read ? Palette.readCard : Palette.high),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.card),
+        borderRadius: Radii.arch,
         side: BorderSide(
           color: borderColor ?? Palette.oat,
           width: borderColor == null ? 1 : 1.5,
@@ -778,13 +788,18 @@ class BoardTile extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: selected ? Palette.moss : Palette.high,
-                  borderRadius: BorderRadius.circular(Radii.card),
+                  // An arch, like the bridge in the logo.
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(26),
+                    bottom: Radius.circular(8),
+                  ),
                   border: Border.all(
                     color: selected ? Palette.moss : Palette.oat,
                   ),
                 ),
-                child: SizedBox.square(
-                  dimension: 52,
+                child: SizedBox(
+                  width: 52,
+                  height: 56,
                   child: Center(
                     child: AppIcon(
                       icon,
@@ -880,8 +895,59 @@ class PageTitle extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     header: true,
     headingLevel: 1,
-    child: Text(text, style: displayStyle(size)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(text, style: displayStyle(size)),
+        const SizedBox(height: 6),
+        const BridgeArc(),
+      ],
+    ),
   );
+}
+
+/// The bridge's arc from the logo, drawn as a short line: under page titles and over the
+/// current tab. Decoration only.
+class BridgeArc extends StatelessWidget {
+  const BridgeArc({super.key, this.width = 64});
+  final double width;
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CustomPaint(
+      size: Size(width, width * .14),
+      painter: const BridgeArcPainter(),
+    ),
+  );
+}
+
+/// Paints one arc across its box, bowing upward; [lift] raises it above the box (the tab bar
+/// draws it over the icon, not through it).
+class BridgeArcPainter extends CustomPainter {
+  const BridgeArcPainter({this.lift = 0, this.inset = 0});
+  final double lift;
+  final double inset;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = Palette.moss
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    final left = size.width * inset, right = size.width * (1 - inset);
+    final base = lift == 0 ? size.height - 1.5 : -lift;
+    final rise = lift == 0 ? size.height * 2 - 3 : 11.0;
+    canvas.drawPath(
+      Path()
+        ..moveTo(left, base)
+        ..quadraticBezierTo(size.width / 2, base - rise, right, base),
+      stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(BridgeArcPainter old) =>
+      old.lift != lift || old.inset != inset;
 }
 
 /// A vertical list with even gaps, capped to a comfortable reading width.
