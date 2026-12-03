@@ -958,7 +958,10 @@ class _BottomTabsState extends State<_BottomTabs>
                         fontSize: 11,
                         height: 1.2,
                         color: on ? Palette.ink : Palette.muted,
-                        fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                        // Regular for both: at 11px the bold strokes rasterise so thin
+                        // on Linux that the label measures as low contrast. The pill
+                        // and the darker ink mark the current tab.
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
                   ],
