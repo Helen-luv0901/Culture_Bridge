@@ -834,7 +834,7 @@ class BoardTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// The icon's colour while the board is not chosen.
+  /// The board's colour: its icon while not chosen, the whole chip once chosen.
   final Color tint;
   @override
   Widget build(BuildContext context) => Semantics(
@@ -842,7 +842,7 @@ class BoardTile extends StatelessWidget {
     selected: selected,
     label: label,
     child: Material(
-      color: selected ? Palette.ink : Palette.high,
+      color: selected ? tint : Palette.high,
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
       child: FocusInk(

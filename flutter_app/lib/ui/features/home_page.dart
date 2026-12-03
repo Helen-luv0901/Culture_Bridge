@@ -28,7 +28,7 @@ class _HomePageState extends State<HomePage> {
       gap: 18,
       children: [
         // What the student is in the middle of comes first; nothing until 我要辦理 is pressed.
-        const _Procedures(),
+        if (vm.proceduresInProgress.isNotEmpty) const _Procedures(),
         Semantics(
           header: true,
           headingLevel: 2,
@@ -44,13 +44,13 @@ class _HomePageState extends State<HomePage> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                for (final (i, key) in categoryLabels.keys.indexed)
+                for (final key in categoryLabels.keys)
                   if (key != 'official')
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: BoardTile(
                         key: Key('home-board-$key'),
-                        tint: Palette.tint(i),
+                        tint: boardTint(key),
                         icon: boardIcon(key),
                         label: categoryName(vm, key),
                         selected: _category == key,

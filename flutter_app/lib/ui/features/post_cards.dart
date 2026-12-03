@@ -129,10 +129,19 @@ class PostList extends StatelessWidget {
 }
 
 /// The colour of a board, the same wherever its posts are listed.
-Color boardTint(String key) {
-  final i = categoryLabels.keys.toList().indexOf(key);
-  return Palette.tint(i < 0 ? 0 : i);
-}
+/// Each board's own colour: far enough apart to tell at a glance, and each dark enough
+/// to carry white text and to read as text on white (4.5:1).
+const _boardTints = {
+  'all': Palette.ink,
+  'life': Color(0xFF1769C7),
+  'food': Color(0xFFB45F06),
+  'housing': Color(0xFFC2317A),
+  'transit': Color(0xFFD0342C),
+  'study': Color(0xFF8E3DF2),
+  'culture': Color(0xFF0B7F78),
+  'difference': Color(0xFF3D8527),
+};
+Color boardTint(String key) => _boardTints[key] ?? Palette.moss;
 
 /// One student post as a list row: the board's tile, who and when, the title, a line of
 /// what they wrote, then "me too", comments and save. The whole row opens the post.
@@ -208,9 +217,9 @@ class StudentPostCard extends StatelessWidget {
                                 children: [
                                   TextSpan(
                                     text: categoryName(vm, item.categoryKey),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      color: Palette.ink,
+                                      color: tint,
                                     ),
                                   ),
                                   TextSpan(
