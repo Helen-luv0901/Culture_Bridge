@@ -7,7 +7,6 @@ import '../core/design_system.dart';
 import '../core/layout.dart';
 import '../core/loading.dart';
 import 'action_pages.dart';
-import 'assistant_panel.dart';
 import 'post_cards.dart';
 
 /// Home, like a forum's front page: the boards, then students' posts as cards, newest or
@@ -30,55 +29,6 @@ class _HomePageState extends State<HomePage> {
       children: [
         // What the student is in the middle of comes first; nothing until 我要辦理 is pressed.
         const _Procedures(),
-        // Asking opens the assistant.
-        Material(
-          color: Palette.high,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: Semantics(
-            button: true,
-            child: FocusInk(
-              key: const Key('home-ask'),
-              onTap: () => openAssistantFor(context),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 7, 7, 7),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        vm.pair(
-                          '有問題？直接問，中英文都行',
-                          'Stuck? Ask in English or Chinese',
-                        ),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          color: Palette.muted,
-                        ),
-                      ),
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Palette.moss,
-                        shape: BoxShape.circle,
-                      ),
-                      child: SizedBox.square(
-                        dimension: 42,
-                        child: Center(
-                          child: AppIcon(
-                            'send',
-                            size: 20,
-                            color: Palette.onMoss,
-                            strokeWidth: 2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
         Semantics(
           header: true,
           headingLevel: 2,

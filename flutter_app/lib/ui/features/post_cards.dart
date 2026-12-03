@@ -120,7 +120,7 @@ class PostList extends StatelessWidget {
       children: [
         for (final (i, item) in items.indexed) ...[
           // The hairline starts under the text, not under the board's tile.
-          if (i > 0) const Divider(height: 1, indent: 82, endIndent: 16),
+          if (i > 0) const Divider(height: 1, indent: 58, endIndent: 16),
           StudentPostCard(item: item),
         ],
       ],
@@ -172,22 +172,15 @@ class StudentPostCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // The board's icon: only its line carries the board's colour.
             ExcludeSemantics(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: tint.withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: SizedBox.square(
-                  dimension: 52,
-                  child: Center(
-                    child: AppIcon(
-                      boardIcon(item.categoryKey),
-                      size: 26,
-                      color: tint,
-                      strokeWidth: 1.9,
-                    ),
-                  ),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: AppIcon(
+                  boardIcon(item.categoryKey),
+                  size: 28,
+                  color: tint,
+                  strokeWidth: 1.9,
                 ),
               ),
             ),
