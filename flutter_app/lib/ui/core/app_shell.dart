@@ -742,11 +742,8 @@ class AppIconSlot extends StatelessWidget {
   );
 }
 
-/// The write button is an arch too.
-const _shareArch = BorderRadius.vertical(
-  top: Radius.circular(21),
-  bottom: Radius.circular(10),
-);
+/// The write button is round.
+const _shareArch = BorderRadius.all(Radius.circular(Radii.pill));
 
 class _BottomTabs extends StatefulWidget {
   const _BottomTabs({required this.index, required this.onTap});
@@ -903,12 +900,22 @@ class _BottomTabsState extends State<_BottomTabs>
 
     return Material(
       key: const Key('mobile-navigation'),
-      color: Palette.nav,
+      color: Palette.paper,
       child: SafeArea(
         top: false,
         child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+          clipBehavior: Clip.antiAlias,
           decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: Palette.edge)),
+            color: Palette.nav,
+            borderRadius: BorderRadius.all(Radius.circular(30)),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x1F111114),
+                blurRadius: 24,
+                offset: Offset(0, 8),
+              ),
+            ],
           ),
           child: Stack(
             key: _bar,
@@ -918,16 +925,15 @@ class _BottomTabsState extends State<_BottomTabs>
                   animation: _motion,
                   builder: (context, child) =>
                       Positioned.fromRect(rect: _shown!, child: child!),
-                  // The current tab's icon sits on a pale arch (it slides from tab to tab):
+                  // The current tab's icon sits on a pale pill (it slides from tab to tab):
                   // drawn inside the icon's own box, so it is always centred on it.
                   child: const IgnorePointer(
                     child: DecoratedBox(
                       key: Key('nav-indicator'),
                       decoration: BoxDecoration(
                         color: Palette.paleMoss,
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(13),
-                          bottom: Radius.circular(5),
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(Radii.pill),
                         ),
                       ),
                     ),
@@ -959,8 +965,8 @@ class _BottomTabsState extends State<_BottomTabs>
                                 onTap: () => startSharing(context),
                                 child: const ExcludeSemantics(
                                   child: SizedBox(
-                                    width: 52,
-                                    height: 44,
+                                    width: 46,
+                                    height: 46,
                                     child: Center(
                                       child: AppIcon(
                                         'add',

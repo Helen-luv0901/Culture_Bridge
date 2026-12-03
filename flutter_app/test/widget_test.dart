@@ -485,20 +485,24 @@ void main() {
     expect(find.byKey(const Key('finish-action')), findsNothing);
     await tap(tester, find.byKey(const Key('start-action')));
     expect(find.byKey(const Key('start-action')), findsNothing);
-    expect(find.byKey(const Key('action-progress-note')), findsOneWidget);
+    // Finish is there but grey until every step is ticked.
+    bool canFinish() => tester
+        .widget<FilledButton>(find.byKey(const Key('finish-action')))
+        .enabled;
+    expect(canFinish(), isFalse);
 
     // It leads Home while it is being done.
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go('/');
     await tester.pumpAndSettle();
-    expect(find.text('目前辦理中'), findsOneWidget);
+    expect(find.textContaining('目前辦理中', findRichText: true), findsOneWidget);
     await tap(tester, find.byKey(const Key('home-in-progress-arc')));
-    expect(find.byKey(const Key('action-progress-note')), findsOneWidget);
+    expect(canFinish(), isFalse);
 
-    // Finish appears only when every step is ticked.
+    // Finish can be pressed only when every step is ticked.
     var steps = 0;
     while (find.byKey(Key('step-$steps')).evaluate().isNotEmpty) {
-      expect(find.byKey(const Key('finish-action')), findsNothing);
+      expect(canFinish(), isFalse);
       await tap(tester, find.byKey(Key('step-$steps')));
       steps++;
     }
@@ -510,7 +514,7 @@ void main() {
     // Done: it is no longer on Home.
     router.go('/');
     await tester.pumpAndSettle();
-    expect(find.text('目前辦理中'), findsNothing);
+    expect(find.textContaining('目前辦理中', findRichText: true), findsNothing);
   });
 
   testWidgets(

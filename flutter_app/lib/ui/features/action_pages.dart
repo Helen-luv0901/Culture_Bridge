@@ -5,7 +5,6 @@ import 'package:url_launcher/link.dart';
 import '../../domain/api_models.dart';
 import '../core/design_system.dart';
 import '../core/loading.dart';
-import '../core/motion.dart';
 import '../view_models/bridge_view_model.dart';
 import 'faq_pages.dart';
 import 'post_cards.dart';
@@ -158,7 +157,10 @@ class _ProcedureRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              if (stamped) ...[const _MiniSeal(), const SizedBox(width: 6)],
+              if (stamped) ...[
+                const CheckDot(on: true, size: 24),
+                const SizedBox(width: 6),
+              ],
               const AppIcon('chevron', size: 18, color: Palette.control),
             ],
           ),
@@ -231,12 +233,37 @@ class _ActionDetailState extends State<_ActionDetail> {
       maxWidth: 760,
       children: [
         // Only as wide as the words (see ProcedureSection).
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(
-            vm.pair('辦理證件 · 從官方公告整理', 'Procedure · From official notices'),
-            style: mutedStyle.copyWith(fontSize: 13),
-          ),
+        Row(
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Palette.ink,
+                borderRadius: BorderRadius.circular(Radii.pill),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
+                child: Text(
+                  vm.pair('官方', 'Official'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    fontWeight: FontWeight.w700,
+                    color: Palette.onMoss,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                vm.pair('辦理證件 · 從官方公告整理', 'Procedure · From official notices'),
+                style: mutedStyle.copyWith(fontSize: 13),
+              ),
+            ),
+          ],
         ),
         PageTitle(action.title.of(vm.english)),
         if (description.isNotEmpty)
@@ -395,7 +422,7 @@ class _Steps extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = BridgeScope.of(context);
-    // Once the student pressed 我要辦理, each step has a box to tick.
+    // Once the student pressed 我要辦理, each step has a round check to tick.
     final progress = vm.procedureProgress(actionId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -409,107 +436,141 @@ class _Steps extends StatelessWidget {
                   '${progress.done.length} of ${steps.length} done',
                 ),
         ),
-        const SizedBox(height: 12),
-        for (final (i, step) in steps.indexed)
-          _StepRow(
-            key: Key('step-$i'),
-            step: step,
-            sources: sources,
-            done: progress?.done.contains(i),
-            onTap: progress == null
-                ? null
-                : () => vm.toggleProcedureStep(actionId, i),
+        const SizedBox(height: 10),
+        Sheet(
+          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, step) in steps.indexed)
+                _StepRow(
+                  key: Key('step-$i'),
+                  step: step,
+                  sources: sources,
+                  color: Palette.tint(i),
+                  first: i == 0,
+                  last: i == steps.length - 1,
+                  done: progress?.done.contains(i),
+                  onTap: progress == null
+                      ? null
+                      : () => vm.toggleProcedureStep(actionId, i),
+                ),
+            ],
           ),
+        ),
       ],
     );
   }
 }
 
-/// One step. [done] is null while the procedure is only being read; otherwise the row has
-/// a tick box and the whole row ticks it.
+/// One step on the timeline: a numbered pill joined to the next by a line. [done] is null
+/// while the procedure is only being read; otherwise the row ends in a round check and the
+/// whole row ticks it.
 class _StepRow extends StatelessWidget {
   const _StepRow({
     super.key,
     required this.step,
     required this.sources,
+    required this.color,
+    required this.first,
+    required this.last,
     required this.done,
     required this.onTap,
   });
   final ActionStepInfo step;
   final List<SourceInfo> sources;
+  final Color color;
+  final bool first;
+  final bool last;
   final bool? done;
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final vm = BridgeScope.of(context);
     final ticked = done ?? false;
-    final row = Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (done != null) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: _TickBox(ticked: ticked),
-            ),
-            const SizedBox(width: 10),
-          ],
-          Container(
-            width: 26,
-            height: 26,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Palette.high,
-              shape: BoxShape.circle,
-              border: Border.all(color: Palette.moss, width: 1.5),
-            ),
-            child: Text(
-              '${step.position}',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Palette.moss,
-                height: 1,
-              ),
-            ),
+    final row = Stack(
+      children: [
+        if (!(first && last))
+          Positioned(
+            left: 18.5,
+            width: 3,
+            top: first ? 26 : 0,
+            bottom: last ? null : 0,
+            height: last ? 26 : null,
+            child: const ColoredBox(color: Palette.oat),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  step.title.of(vm.english),
-                  style: TextStyle(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: ticked ? Palette.muted : color,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                ),
+                child: Text(
+                  '${step.position}',
+                  style: const TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    height: 1.6,
-                    color: ticked ? Palette.muted : Palette.ink,
-                    decoration: ticked
-                        ? TextDecoration.lineThrough
-                        : TextDecoration.none,
+                    fontWeight: FontWeight.w800,
+                    color: Palette.onMoss,
+                    height: 1,
                   ),
                 ),
-                if ((step.notesFor(vm.english) ?? '').isNotEmpty)
-                  ExpandableText(
-                    withoutCitations(step.notesFor(vm.english)!, sources),
-                    maxLines: 2,
-                    style: mutedStyle.copyWith(fontSize: 14),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        step.title.of(vm.english),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          height: 1.5,
+                          color: ticked ? Palette.muted : Palette.ink,
+                          decoration: ticked
+                              ? TextDecoration.lineThrough
+                              : TextDecoration.none,
+                        ),
+                      ),
+                      if ((step.notesFor(vm.english) ?? '').isNotEmpty)
+                        ExpandableText(
+                          withoutCitations(step.notesFor(vm.english)!, sources),
+                          maxLines: 2,
+                          style: mutedStyle.copyWith(fontSize: 14),
+                        ),
+                      if (step.recentStuckCount > 0)
+                        Text(
+                          '${step.recentStuckCount} ${vm.t('recentStuck')}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Palette.brickDeep,
+                          ),
+                        ),
+                    ],
                   ),
-                if (step.recentStuckCount > 0)
-                  Text(
-                    '${step.recentStuckCount} ${vm.t('recentStuck')}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Palette.brickDeep,
-                    ),
-                  ),
+                ),
+              ),
+              if (done != null) ...[
+                const SizedBox(width: 10),
+                Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: CheckDot(on: ticked),
+                ),
+                const SizedBox(width: 2),
               ],
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
     if (onTap == null) return row;
     return Semantics(
@@ -523,48 +584,9 @@ class _StepRow extends StatelessWidget {
   }
 }
 
-/// A square tick box, as on the documents list.
-class _TickBox extends StatelessWidget {
-  const _TickBox({required this.ticked});
-  final bool ticked;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 22,
-    height: 22,
-    decoration: BoxDecoration(
-      color: ticked ? Palette.moss : Palette.high,
-      borderRadius: BorderRadius.circular(5),
-      border: Border.all(
-        color: ticked ? Palette.moss : Palette.control,
-        width: 1.5,
-      ),
-    ),
-    child: ticked
-        ? const Icon(Icons.check, size: 17, color: Palette.onMoss)
-        : null,
-  );
-}
-
-/// The small stamp on a finished procedure's row.
-class _MiniSeal extends StatelessWidget {
-  const _MiniSeal();
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: Palette.moss, width: 1.5),
-      ),
-      child: const Icon(Icons.check, size: 18, color: Palette.moss),
-    ),
-  );
-}
-
 /// Doing a procedure: 我要辦理 starts it (it then leads Home as "in progress" and its steps
-/// get tick boxes); when every step is ticked 完成辦理 appears, and pressing it stamps the
-/// procedure as done, like the entry stamp in a passport.
+/// get round checks); 完成辦理 stays grey until every step is ticked, and pressing it marks
+/// the procedure done.
 class _Finish extends StatelessWidget {
   const _Finish({
     required this.actionId,
@@ -579,29 +601,32 @@ class _Finish extends StatelessWidget {
     final vm = BridgeScope.of(context);
     final at = vm.procedureStamped(actionId);
     if (at != null) {
-      return NoteCard(
+      return Sheet(
         key: const Key('procedure-stamped'),
-        padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
-        child: Column(
+        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+        child: Row(
           children: [
-            StampSeal(
-              key: ValueKey(at),
-              label: vm.pair('已辦理', 'DONE'),
-              date: formatDate(at),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              vm.pair(
-                '辦好了：${title.of(vm.english)}',
-                'Done: ${title.of(vm.english)}',
+            const CheckDot(on: true, size: 34),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(vm.pair('已辦理', 'Done'), style: displayStyle(17)),
+                  Text(
+                    vm.pair(
+                      '${formatDate(at)} 完成',
+                      'Finished ${formatDate(at)}',
+                    ),
+                    style: mutedStyle,
+                  ),
+                ],
               ),
-              style: displayStyle(16),
-              textAlign: TextAlign.center,
             ),
             TextButton(
               key: const Key('procedure-unstamp'),
               onPressed: () => vm.unstampProcedure(actionId),
-              child: Text(vm.pair('取消蓋章', 'Remove the stamp')),
+              child: Text(vm.pair('取消', 'Undo')),
             ),
           ],
         ),
@@ -620,22 +645,15 @@ class _Finish extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (left <= 0)
-          FilledButton(
-            key: const Key('finish-action'),
-            onPressed: () => vm.finishProcedure(actionId),
-            child: Text(vm.pair('完成辦理', 'Finish')),
-          )
-        else
-          Text(
-            key: const Key('action-progress-note'),
-            vm.pair(
-              '辦理中：還有 $left 個步驟。每個步驟都打勾之後，這裡會出現「完成辦理」。',
-              'In progress: $left steps to go. Tick every step and Finish appears here.',
-            ),
-            style: mutedStyle.copyWith(fontSize: 14),
-            textAlign: TextAlign.center,
+        FilledButton(
+          key: const Key('finish-action'),
+          onPressed: left <= 0 ? () => vm.finishProcedure(actionId) : null,
+          child: Text(
+            left <= 0
+                ? vm.pair('完成辦理', 'Finish')
+                : vm.pair('完成辦理・還有 $left 個步驟', 'Finish · $left steps to go'),
           ),
+        ),
         Center(
           child: TextButton(
             key: const Key('cancel-action'),
@@ -648,153 +666,7 @@ class _Finish extends StatelessWidget {
   }
 }
 
-/// A round ink stamp that comes down onto the page: it drops from large to its size, lands
-/// with a small squash, and a ring of ink spreads from it. With less motion it is just there.
-class StampSeal extends StatefulWidget {
-  const StampSeal({super.key, required this.label, required this.date});
-  final String label;
-  final String date;
-  static const size = 148.0;
-  @override
-  State<StampSeal> createState() => _StampSealState();
-}
-
-class _StampSealState extends State<StampSeal>
-    with SingleTickerProviderStateMixin {
-  late final _drop = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 560),
-  );
-  var _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    if (Motion.reduced(context)) {
-      _drop.value = 1;
-    } else {
-      _drop.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    _drop.dispose();
-    super.dispose();
-  }
-
-  /// The moment the stamp touches the paper.
-  static const _hit = 0.55;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: '${widget.label} ${widget.date}',
-    child: ExcludeSemantics(
-      child: AnimatedBuilder(
-        animation: _drop,
-        builder: (context, child) {
-          final t = _drop.value;
-          final scale = t < _hit
-              ? 2.3 + (0.9 - 2.3) * Curves.easeIn.transform(t / _hit)
-              : 0.9 + 0.1 * Motion.easeOut.transform((t - _hit) / (1 - _hit));
-          final after = t < _hit ? 0.0 : (t - _hit) / (1 - _hit);
-          return SizedBox.square(
-            dimension: StampSeal.size,
-            child: Stack(
-              alignment: Alignment.center,
-              clipBehavior: Clip.none,
-              children: [
-                if (after > 0 && after < 1)
-                  Transform.scale(
-                    scale: 1 + 0.4 * Motion.easeOut.transform(after),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Palette.moss.withValues(
-                            alpha: 0.35 * (1 - after),
-                          ),
-                          width: 3,
-                        ),
-                      ),
-                      child: const SizedBox.square(dimension: StampSeal.size),
-                    ),
-                  ),
-                Opacity(
-                  opacity: (t / 0.3).clamp(0.0, 1.0),
-                  child: Transform.scale(scale: scale, child: child),
-                ),
-              ],
-            ),
-          );
-        },
-        child: CustomPaint(
-          painter: const _SealPainter(),
-          child: SizedBox.square(
-            dimension: StampSeal.size,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text(
-                  'CULTURE BRIDGE',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.6,
-                    color: Palette.moss,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  widget.label,
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    color: Palette.moss,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  widget.date,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1,
-                    color: Palette.moss,
-                    height: 1.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// The stamp's two rings.
-class _SealPainter extends CustomPainter {
-  const _SealPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final centre = size.center(Offset.zero);
-    final ring = Paint()
-      ..color = Palette.moss
-      ..style = PaintingStyle.stroke;
-    canvas.drawCircle(centre, size.width / 2 - 2, ring..strokeWidth = 3.5);
-    canvas.drawCircle(centre, size.width / 2 - 9, ring..strokeWidth = 1.5);
-  }
-
-  @override
-  bool shouldRepaint(_SealPainter old) => false;
-}
-
-/// 要帶的文件: a checklist to tick before going.
+/// The documents to bring, each with a box to tick.
 class _Documents extends StatelessWidget {
   const _Documents({required this.actionId, required this.documents});
   final String actionId;

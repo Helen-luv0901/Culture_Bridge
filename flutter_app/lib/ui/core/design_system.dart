@@ -4,24 +4,60 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../view_models/bridge_view_model.dart';
 import 'motion.dart';
 
-/// The 2026-12 look: a neutral near-white ground, white cards with a hairline, one purple
-/// (from the team logo) for actions. The colour names are the notebook look's, kept so the
-/// rest of the app reads the same: "moss" is the action colour, "brick" the link colour.
+/// The 2026-12 look, after two real apps (a day planner's timeline and an events app's
+/// lists): a grey ground, white sheets, near-black text and one purple from the team logo.
+/// The colour names are the notebook look's, kept so the rest of the app reads the same:
+/// "moss" is the action colour, "brick" the link colour.
 abstract final class Palette {
-  static const paper = Color(0xFFF6F6F8), grid = Color(0xFFF6F6F8), // a flat ground, no grid
-  header = Color(0xFFFFFFFF), nav = Color(0xFFFFFFFF), high = Color(0xFFFFFFFF), // cards
-  soft = Color(0x0F6A2BD9), // the vote column: a faint purple wash
-  chip = Color(0xFFF1EFF5), // pills, fields
-  readCard = Color(0xFFFFFFFF), oat = Color(0xFFE6E3EC), // card borders
-  edge = Color(0xFFE6E3EC), // dividers
-  ink = Color(0xFF1E1A29), inkSoft = Color(0xFF474152), // excerpts
-  readInk = Color(0xFF5C566B),
-  // At least 4.5:1 (WCAG AA) on the ground, cards and pills.
-  muted = Color(0xFF5C566B), control = Color(0xFF8A8499), // borders of things you tap or type in
-  moss = Color(0xFF6A2BD9), mossDeep = Color(0xFF4C1AA8), // the lower edge of the main button
-  paleMoss = Color(0xFFEEEAF6), brick = Color(0xFF6A2BD9), brickDeep = Color(0xFF4C1AA8), // links
-  ochre = Color(0xFFFFF1CC), // stuck, needs review
-  ochreInk = Color(0xFF6B4E00), bubble = Color(0xFFF1EFF5), danger = Color(0xFFB42318), onMoss = Color(0xFFFFFFFF);
+  static const paper = Color(0xFFF2F1F5),
+      grid =
+          Color(0xFFF2F1F5), // a flat ground, no grid
+      header = Color(0xFFF2F1F5),
+      nav = Color(0xFFFFFFFF),
+      high =
+          Color(0xFFFFFFFF), // sheets
+      soft = Color(0x00FFFFFF),
+      chip =
+          Color(0xFFF2F1F5), // pills, fields
+      readCard = Color(0xFFFFFFFF),
+      oat =
+          Color(0xFFEBEBEF), // hairlines
+      edge =
+          Color(0xFFEBEBEF), // dividers
+      ink = Color(0xFF111114),
+      inkSoft =
+          Color(0xFF3F3F46), // excerpts
+      readInk = Color(0xFF6B6B73),
+      // At least 4.5:1 (WCAG AA) on the ground, sheets and pills.
+      muted = Color(
+        0xFF65656D,
+      ),
+      control =
+          Color(0xFF8E8E96), // borders of things you tap or type in
+      moss = Color(0xFF8E3DF2),
+      mossDeep = Color(0xFF6F24CF),
+      paleMoss = Color(0xFFF1E8FE),
+      brick = Color(0xFF7A2FDB),
+      brickDeep =
+          Color(0xFF6F24CF), // links
+      ochre =
+          Color(0xFFFFF1CC), // stuck, needs review
+      ochreInk = Color(0xFF6B4E00),
+      bubble = Color(0xFFF2F1F5),
+      danger = Color(0xFFB42318),
+      onMoss = Color(0xFFFFFFFF),
+      done = Color(0xFF3F8F2B); // a finished step or procedure
+
+  /// The timeline's colours: one per row, in turn.
+  static const tints = [
+    Color(0xFF8E3DF2),
+    Color(0xFF4B7799),
+    Color(0xFF1F4E79),
+    Color(0xFF41832C),
+    Color(0xFF9A3F63),
+    Color(0xFFBF4F3B),
+  ];
+  static Color tint(int i) => tints[i % tints.length];
 }
 
 /// The bundled font. Every style that replaces the theme's text (button text, chip
@@ -32,11 +68,11 @@ const appFont = 'NotoSansTC';
 abstract final class Radii {
   static const card = 16.0, control = 12.0, pill = 999.0;
 
-  /// The bridge's arch: cards and tiles are rounder on top than below.
-  static const arch = BorderRadius.vertical(
-    top: Radius.circular(24),
-    bottom: Radius.circular(12),
-  );
+  /// A card's corners.
+  static const arch = BorderRadius.all(Radius.circular(card));
+
+  /// A white sheet holding a list.
+  static const sheet = BorderRadius.all(Radius.circular(24));
 }
 
 class BridgeScope extends InheritedNotifier<BridgeViewModel> {
@@ -90,29 +126,20 @@ ThemeData bridgeTheme() => ThemeData(
   ),
   dividerTheme: const DividerThemeData(color: Palette.edge, space: 1),
   filledButtonTheme: FilledButtonThemeData(
-    style:
-        FilledButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          backgroundColor: Palette.moss,
-          foregroundColor: Palette.onMoss,
-          textStyle: const TextStyle(
-            fontFamily: appFont,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(Radii.control)),
-          ),
-        ).copyWith(
-          side: _focusRing(null, ring: Palette.ink),
-          backgroundBuilder: (context, states, child) => RaisedEdge(
-            raised:
-                !states.contains(WidgetState.disabled) &&
-                !states.contains(WidgetState.pressed),
-            child: child,
-          ),
-        ),
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(48, 52),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+      backgroundColor: Palette.moss,
+      foregroundColor: Palette.onMoss,
+      textStyle: const TextStyle(
+        fontFamily: appFont,
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+      ),
+      disabledBackgroundColor: Palette.oat,
+      disabledForegroundColor: Palette.muted,
+      shape: const StadiumBorder(),
+    ).copyWith(side: _focusRing(null, ring: Palette.ink)),
   ),
   // Icon buttons (back, bookmark, report) are 40px by default; 44 is the floor.
   iconButtonTheme: IconButtonThemeData(
@@ -144,9 +171,7 @@ ThemeData bridgeTheme() => ThemeData(
         fontSize: 15,
         fontWeight: FontWeight.w700,
       ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(Radii.control)),
-      ),
+      shape: const StadiumBorder(),
     ).copyWith(side: _focusRing(const BorderSide(color: Palette.control))),
   ),
   chipTheme: ChipThemeData(
@@ -203,25 +228,28 @@ ThemeData bridgeTheme() => ThemeData(
   ),
 );
 
-/// The solid lower edge under the main button; it goes when the button is pressed or off.
+/// The soft purple shadow under the round write button.
 class RaisedEdge extends StatelessWidget {
   const RaisedEdge({
     super.key,
     required this.raised,
-    this.radius = const BorderRadius.all(Radius.circular(Radii.control)),
+    this.radius = const BorderRadius.all(Radius.circular(Radii.pill)),
     this.child,
   });
   final bool raised;
   final BorderRadius radius;
   final Widget? child;
-  static const depth = 3.0;
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       borderRadius: radius,
       boxShadow: [
         if (raised)
-          const BoxShadow(color: Palette.mossDeep, offset: Offset(0, depth)),
+          const BoxShadow(
+            color: Color(0x478E3DF2),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
       ],
     ),
     child: child,
@@ -231,8 +259,9 @@ class RaisedEdge extends StatelessWidget {
 /// Headings (brand, page and card titles): bold sans.
 TextStyle displayStyle(double size, {Color color = Palette.ink}) => TextStyle(
   fontSize: size,
-  fontWeight: FontWeight.w700,
-  height: 1.35,
+  fontWeight: FontWeight.w800,
+  height: 1.3,
+  letterSpacing: -.2,
   color: color,
 );
 
@@ -277,6 +306,13 @@ const _iconPaths = {
   'difference':
       '<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>',
   'send': '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  // procedures
+  'card': '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><circle cx="8.6" cy="11" r="1.9"/><path d="M5.9 15.6c.5-1.3 1.5-1.9 2.7-1.9s2.2.6 2.7 1.9M14 10h4M14 13.5h4"/>',
+  'heart': '<path d="M12 19.5c-4.6-3.3-7.5-6-7.5-9.3A3.9 3.9 0 0 1 8.4 6.300c1.500 0 2.800.800 3.600 2 .8-1.200 2.100-2 3.600-2a3.900 3.900 0 0 1 3.900 3.900c0 3.300-2.900 6-7.500 9.300z"/>',
+  'bank': '<path d="M4 9.500 12 5l8 4.500M5 9.500h14M7 12v5M12 12v5M17 12v5M4.500 19.500h15"/>',
+  'work': '<rect x="3.5" y="7.5" width="17" height="11.5" rx="2.3"/><path d="M9 7.500V6.300c0-.7.600-1.300 1.300-1.300h3.400c.7 0 1.300.6 1.300 1.300v1.200M3.500 12.500h17"/>',
+  'check': '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+  'phone': '<rect x="7" y="3.500" width="10" height="17" rx="2.300"/><path d="M10.500 17.500h3"/>',
   'guide': '<path d="M7 4.5h10.5c.6 0 1 .4 1 1v13c0 .6-.4 1-1 1H7c-.8 0-1.5-.7-1.5-1.5v-12c0-.8.7-1.5 1.5-1.5z"/><path d="M9 9.2l1.2 1.2 2.3-2.4M9 14.2l1.2 1.2 2.3-2.4M14.6 9.5h1.6M14.6 14.5h1.6"/>',
 };
 
@@ -447,7 +483,7 @@ class _GridPainter extends CustomPainter {
   bool shouldRepaint(_GridPainter old) => false;
 }
 
-/// Cards sit flat on the ground: a hairline, no shadow.
+/// Cards sit flat on the ground: white on grey, no shadow.
 const paperShadow = BoxDecoration(borderRadius: Radii.arch);
 
 /// A cream card on the paper: rounded, a hairline and a soft shadow. [read] keeps it (titles
@@ -482,10 +518,9 @@ class NoteCard extends StatelessWidget {
       color: color ?? (read ? Palette.readCard : Palette.high),
       shape: RoundedRectangleBorder(
         borderRadius: Radii.arch,
-        side: BorderSide(
-          color: borderColor ?? Palette.oat,
-          width: borderColor == null ? 1 : 1.5,
-        ),
+        side: borderColor == null
+            ? BorderSide.none
+            : BorderSide(color: borderColor!, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: onTap == null
@@ -758,7 +793,7 @@ class NoteChip extends StatelessWidget {
 /// The icon for a board; one without its own drawing gets the boards icon, never a blank.
 String boardIcon(String key) => _iconPaths.containsKey(key) ? key : 'boards';
 
-/// A board as a square icon tile with its name under it: purple when chosen.
+/// A board as a pill with its icon: dark when chosen.
 class BoardTile extends StatelessWidget {
   const BoardTile({
     super.key,
@@ -766,64 +801,106 @@ class BoardTile extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.tint = Palette.moss,
   });
   final String icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// The icon's colour while the board is not chosen.
+  final Color tint;
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
     label: label,
-    child: FocusInk(
-      onTap: onTap,
-      ringRadius: const BorderRadius.all(Radius.circular(Radii.card)),
-      child: ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: selected ? Palette.moss : Palette.high,
-                  // An arch, like the bridge in the logo.
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(26),
-                    bottom: Radius.circular(8),
+    child: Material(
+      color: selected ? Palette.ink : Palette.high,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: FocusInk(
+        onTap: onTap,
+        ringRadius: const BorderRadius.all(Radius.circular(Radii.pill)),
+        child: ExcludeSemantics(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIcon(
+                    icon,
+                    size: 19,
+                    color: selected ? Palette.onMoss : tint,
+                    strokeWidth: 2,
                   ),
-                  border: Border.all(
-                    color: selected ? Palette.moss : Palette.oat,
-                  ),
-                ),
-                child: SizedBox(
-                  width: 52,
-                  height: 56,
-                  child: Center(
-                    child: AppIcon(
-                      icon,
-                      size: 25,
+                  const SizedBox(width: 7),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.3,
+                      fontWeight: FontWeight.w700,
                       color: selected ? Palette.onMoss : Palette.ink,
                     ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.3,
-                  color: selected ? Palette.ink : Palette.inkSoft,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     ),
+  );
+}
+
+/// A round check: empty until [on], then filled. Used on steps and on procedures.
+class CheckDot extends StatelessWidget {
+  const CheckDot({super.key, required this.on, this.size = 26});
+  final bool on;
+  final double size;
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: on ? Palette.ink : Palette.high,
+        border: Border.all(color: on ? Palette.ink : Palette.control, width: 2),
+      ),
+      child: on
+          ? Center(
+              child: AppIcon(
+                'check',
+                size: size * .62,
+                color: Palette.onMoss,
+                strokeWidth: 2.6,
+              ),
+            )
+          : null,
+    ),
+  );
+}
+
+/// A white sheet on the grey ground: lists sit on it.
+class Sheet extends StatelessWidget {
+  const Sheet({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(vertical: 6),
+  });
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Palette.high,
+    shape: const RoundedRectangleBorder(borderRadius: Radii.sheet),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(padding: padding, child: child),
   );
 }
 
@@ -888,65 +965,15 @@ class _ExpandableTextState extends State<ExpandableText> {
 
 /// The page's own heading: the h1 of a post or question.
 class PageTitle extends StatelessWidget {
-  const PageTitle(this.text, {super.key, this.size = 26});
+  const PageTitle(this.text, {super.key, this.size = 28});
   final String text;
   final double size;
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
     headingLevel: 1,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(text, style: displayStyle(size)),
-        const SizedBox(height: 6),
-        const BridgeArc(),
-      ],
-    ),
+    child: Text(text, style: displayStyle(size)),
   );
-}
-
-/// The bridge's arc from the logo, drawn as a short line under page titles. Decoration only.
-class BridgeArc extends StatelessWidget {
-  const BridgeArc({super.key, this.width = 64});
-  final double width;
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      size: Size(width, width * .14),
-      painter: const BridgeArcPainter(),
-    ),
-  );
-}
-
-/// Paints one arc across its box, bowing upward and symmetric about its centre.
-class BridgeArcPainter extends CustomPainter {
-  const BridgeArcPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = Paint()
-      ..color = Palette.moss
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    // Inset by half the stroke so the round ends stay inside the box.
-    final base = size.height - 1.5;
-    canvas.drawPath(
-      Path()
-        ..moveTo(1.5, base)
-        ..quadraticBezierTo(
-          size.width / 2,
-          base - (size.height * 2 - 3),
-          size.width - 1.5,
-          base,
-        ),
-      stroke,
-    );
-  }
-
-  @override
-  bool shouldRepaint(BridgeArcPainter old) => false;
 }
 
 /// A vertical list with even gaps, capped to a comfortable reading width.
