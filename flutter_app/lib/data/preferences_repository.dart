@@ -21,6 +21,14 @@ abstract class PreferencesRepository {
   /// The short "answers come from Google Gemini and can be wrong" notice was shown.
   bool get aiNoticeSeen;
   Future<void> saveAiNoticeSeen();
+
+  /// Procedures the student stamped as done on this device, and when.
+  Map<String, DateTime> get stampedProcedures;
+  Future<void> saveStampedProcedures(Map<String, DateTime> stamped);
+
+  /// Procedures in progress on this device (我要辦理), oldest first.
+  Map<String, ProcedureProgress> get procedureProgress;
+  Future<void> saveProcedureProgress(Map<String, ProcedureProgress> progress);
 }
 
 class LocalPreferencesRepository implements PreferencesRepository {
@@ -79,5 +87,58 @@ class LocalPreferencesRepository implements PreferencesRepository {
   @override
   Future<void> saveAiNoticeSeen() async {
     await preferences.setBool('aiNoticeSeen', true);
+  }
+
+  /// Stored as "when|id" lines; a line that can't be read is skipped.
+  @override
+  Map<String, DateTime> get stampedProcedures {
+    final out = <String, DateTime>{};
+    for (final line in preferences.getStringList('stampedProcedures') ?? []) {
+      final cut = line.indexOf('|');
+      final when = cut < 0 ? null : DateTime.tryParse(line.substring(0, cut));
+      if (when != null && cut + 1 < line.length) {
+        out[line.substring(cut + 1)] = when;
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<void> saveStampedProcedures(Map<String, DateTime> stamped) async {
+    await preferences.setStringList('stampedProcedures', [
+      for (final entry in stamped.entries)
+        '${entry.value.toIso8601String()}|${entry.key}',
+    ]);
+  }
+
+  @override
+  Map<String, ProcedureProgress> get procedureProgress {
+    try {
+      final stored = jsonDecode(
+        preferences.getString('procedureProgress') ?? '{}',
+      ) as Map<String, dynamic>;
+      return {
+        for (final entry in stored.entries)
+          entry.key: ProcedureProgress.fromJson(
+            entry.value as Map<String, dynamic>,
+          ),
+      };
+    } on FormatException {
+      return {};
+    } on TypeError {
+      return {};
+    }
+  }
+
+  @override
+  Future<void> saveProcedureProgress(
+    Map<String, ProcedureProgress> progress,
+  ) async {
+    await preferences.setString(
+      'procedureProgress',
+      jsonEncode({
+        for (final entry in progress.entries) entry.key: entry.value.toJson(),
+      }),
+    );
   }
 }

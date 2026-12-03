@@ -109,20 +109,42 @@ class BookmarkButton extends StatelessWidget {
   );
 }
 
-/// Student posts as forum cards, one under the other.
+/// Student posts as one list on a white sheet, a hairline between rows.
 class PostList extends StatelessWidget {
   const PostList({super.key, required this.items});
   final List<ExperienceItem> items;
   @override
-  Widget build(BuildContext context) => CardList(
-    gap: 8,
-    children: [for (final item in items) StudentPostCard(item: item)],
+  Widget build(BuildContext context) => Sheet(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, item) in items.indexed) ...[
+          // The hairline starts under the text, not under the board's tile.
+          if (i > 0) const Divider(height: 1, indent: 58, endIndent: 16),
+          StudentPostCard(item: item),
+        ],
+      ],
+    ),
   );
 }
 
-/// One student post as a forum card: a "me too" vote column on the left, then the
-/// category, who and when, the title, two lines of what they wrote, comments and save.
-/// The whole card opens the post.
+/// The colour of a board, the same wherever its posts are listed.
+/// Each board's own colour: far enough apart to tell at a glance, and each dark enough
+/// to carry white text and to read as text on white (4.5:1).
+const _boardTints = {
+  'all': Palette.ink,
+  'life': Color(0xFF1769C7),
+  'food': Color(0xFFB45F06),
+  'housing': Color(0xFFC2317A),
+  'transit': Color(0xFFD0342C),
+  'study': Color(0xFF8A6A00),
+  'culture': Color(0xFF0B7F78),
+  'difference': Color(0xFF3D8527),
+};
+Color boardTint(String key) => _boardTints[key] ?? Palette.moss;
+
+/// One student post as a list row: the board's tile, who and when, the title, a line of
+/// what they wrote, then "me too", comments and save. The whole row opens the post.
 class StudentPostCard extends StatelessWidget {
   const StudentPostCard({super.key, required this.item});
   final ExperienceItem item;
@@ -141,207 +163,197 @@ class StudentPostCard extends StatelessWidget {
         excerpt != title &&
         excerpt.replaceAll(RegExp(r'[\p{P}\s]', unicode: true), '').isNotEmpty;
     final same = vm.reacted(item, 'experienced_too');
-    return DecoratedBox(
-      decoration: paperShadow,
-      child: Material(
-        color: Palette.high,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.card),
-          side: const BorderSide(color: Palette.oat),
-        ),
-        clipBehavior: Clip.antiAlias,
-        // The title is the card's button for keyboards and screen readers; the rest
-        // of the card is a mouse and touch target only, so each card is one tab stop.
-        child: InkWell(
-          key: Key('post-${item.id}'),
-          onTap: () => openPost(context, item.id),
-          canRequestFocus: false,
-          excludeFromSemantics: true,
-          // The vote column's tint fills the card's height without measuring it first.
-          child: Stack(
-            children: [
-              const Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 48,
-                child: ColoredBox(color: Palette.soft),
+    final tint = boardTint(item.categoryKey);
+    const quiet = TextStyle(
+      fontFamily: appFont,
+      fontSize: 13,
+      fontWeight: FontWeight.w400,
+    );
+    // The title is the row's button for keyboards and screen readers; the rest of the
+    // row is a mouse and touch target only, so each row is one tab stop.
+    return InkWell(
+      key: Key('post-${item.id}'),
+      onTap: () => openPost(context, item.id),
+      canRequestFocus: false,
+      excludeFromSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 6, 2),
+        child: Row(
+          children: [
+            // The board's icon, in the middle of the row's height: only its line carries
+            // the board's colour.
+            ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: AppIcon(
+                  boardIcon(item.categoryKey),
+                  size: 28,
+                  color: tint,
+                  strokeWidth: 1.9,
+                ),
               ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 48,
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Column(
-                      children: [
-                        ToggleIconButton(
-                          key: Key('vote-${item.id}'),
-                          label: vm.pair(
-                            '我也遇過 ${item.experiencedTooCount}',
-                            'Me too ${item.experiencedTooCount}',
-                          ),
-                          on: same,
-                          onPressed: () {
-                            if (ensureSignedIn(context)) {
-                              vm.toggleReaction(item, 'experienced_too');
-                            }
-                          },
-                          icon: AppIcon(
-                            'up',
-                            size: 20,
-                            filled: same,
-                            color: same ? Palette.moss : Palette.muted,
-                            strokeWidth: 2,
-                          ),
-                        ),
-                        ExcludeSemantics(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '${item.experiencedTooCount}',
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: same ? Palette.moss : Palette.ink,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 8, 2),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // The byline, title and excerpt are one button of their own (well
-                          // over 44px tall, no change to the look); the vote, comments and
-                          // save buttons stay outside it.
-                          Semantics(
-                            container: true,
-                            button: true,
-                            child: FocusInk(
-                              key: Key('post-title-${item.id}'),
-                              onTap: () => openPost(context, item.id),
-                              ringRadius: const BorderRadius.all(
-                                Radius.circular(6),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                  // The byline, title and excerpt are one button of their own; the vote,
+                  // comments and save buttons stay outside it.
+                  Semantics(
+                    container: true,
+                    button: true,
+                    child: FocusInk(
+                      key: Key('post-title-${item.id}'),
+                      onTap: () => openPost(context, item.id),
+                      ringRadius: const BorderRadius.all(Radius.circular(6)),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text.rich(
+                              TextSpan(
                                 children: [
-                                  Text.rich(
+                                  TextSpan(
+                                    text: categoryName(vm, item.categoryKey),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: tint,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: '  ·  ${authorLine(vm, item)}',
+                                  ),
+                                  if (item.mine)
                                     TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: categoryName(
-                                            vm,
-                                            item.categoryKey,
-                                          ),
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            color: Palette.ink,
-                                          ),
-                                        ),
-                                        TextSpan(
-                                          text: '  ·  ${authorLine(vm, item)}',
-                                        ),
-                                        if (item.mine)
-                                          TextSpan(
-                                            text: vm.pair(
-                                              '  ·  你的分享',
-                                              '  ·  Your post',
-                                            ),
-                                          ),
-                                        if (read)
-                                          TextSpan(
-                                            text: vm.pair(
-                                              '  ·  已看過',
-                                              '  ·  Read',
-                                            ),
-                                          ),
-                                      ],
+                                      text: vm.pair(
+                                        '  ·  你的分享',
+                                        '  ·  Your post',
+                                      ),
                                     ),
-                                    style: mutedStyle.copyWith(fontSize: 12),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: postTitleStyle(read: read),
-                                  ),
-                                  if (hasExcerpt) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      excerpt,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: postExcerptStyle,
+                                  if (read)
+                                    TextSpan(
+                                      text: vm.pair('  ·  已看過', '  ·  Read'),
                                     ),
-                                  ],
                                 ],
                               ),
+                              style: mutedStyle.copyWith(fontSize: 12),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: TextButton.icon(
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: Palette.muted,
-                                      textStyle: const TextStyle(
-                                        fontFamily: appFont,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                      ),
-                                    ),
-                                    onPressed: () => openPost(context, item.id),
-                                    icon: const AppIcon(
-                                      'chat',
-                                      size: 17,
-                                      color: Palette.muted,
-                                    ),
-                                    label: Text(
-                                      vm.pair(
-                                        '${item.commentCount} 則留言',
-                                        commentsInEnglish(item.commentCount),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              BookmarkButton(
-                                saved: item.saved,
-                                label: item.saved
-                                    ? vm.pair('取消收藏「$title」', 'Unsave "$title"')
-                                    : vm.pair('收藏「$title」', 'Save "$title"'),
-                                onPressed: () {
-                                  if (ensureSignedIn(context)) {
-                                    vm.toggleSaved(item);
-                                  }
-                                },
+                            const SizedBox(height: 3),
+                            Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: postTitleStyle(read: read),
+                            ),
+                            if (hasExcerpt) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                excerpt,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: postExcerptStyle,
                               ),
                             ],
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
+                  Row(
+                    children: [
+                      // Pulled left so the icon lines up with the text above it.
+                      Transform.translate(
+                        offset: const Offset(-12, 0),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ToggleIconButton(
+                              key: Key('vote-${item.id}'),
+                              label: vm.pair(
+                                '我也遇過 ${item.experiencedTooCount}',
+                                'Me too ${item.experiencedTooCount}',
+                              ),
+                              on: same,
+                              onPressed: () {
+                                if (ensureSignedIn(context)) {
+                                  vm.toggleReaction(item, 'experienced_too');
+                                }
+                              },
+                              icon: AppIcon(
+                                'up',
+                                size: 19,
+                                filled: same,
+                                color: same ? Palette.moss : Palette.muted,
+                                strokeWidth: 2,
+                              ),
+                            ),
+                            ExcludeSemantics(
+                              child: Transform.translate(
+                                offset: const Offset(-8, 0),
+                                child: Text(
+                                  '${item.experiencedTooCount}',
+                                  maxLines: 1,
+                                  style: quiet.copyWith(
+                                    fontWeight: same
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
+                                    color: same ? Palette.moss : Palette.muted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(
+                              foregroundColor: Palette.muted,
+                              textStyle: quiet,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            onPressed: () => openPost(context, item.id),
+                            icon: const AppIcon(
+                              'chat',
+                              size: 17,
+                              color: Palette.muted,
+                            ),
+                            label: Text(
+                              vm.pair(
+                                '${item.commentCount} 則留言',
+                                commentsInEnglish(item.commentCount),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+                      BookmarkButton(
+                        saved: item.saved,
+                        label: item.saved
+                            ? vm.pair('取消收藏「$title」', 'Unsave "$title"')
+                            : vm.pair('收藏「$title」', 'Save "$title"'),
+                        onPressed: () {
+                          if (ensureSignedIn(context)) {
+                            vm.toggleSaved(item);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -350,8 +362,8 @@ class StudentPostCard extends StatelessWidget {
 
 /// A post's title in lists.
 TextStyle postTitleStyle({bool read = false}) => TextStyle(
-  fontSize: 16,
-  height: 1.45,
+  fontSize: 17,
+  height: 1.4,
   fontWeight: FontWeight.w700,
   color: read ? Palette.muted : Palette.ink,
 );

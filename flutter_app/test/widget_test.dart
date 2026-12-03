@@ -409,7 +409,7 @@ void main() {
     expect(find.byKey(const Key('guide-key-facts')), findsOneWidget);
     expect(find.text('步驟'.toUpperCase()), findsOneWidget);
     expect(find.text('先線上預約。'), findsOneWidget);
-    expect(find.byKey(const Key('start-action')), findsNothing);
+    expect(find.byKey(const Key('start-action')), findsOneWidget);
     expect(find.textContaining('資料來源（'), findsOneWidget);
     expect(find.text('辦理證件'), findsWidgets); // the header names it
     bool selected(int i) =>
@@ -477,20 +477,61 @@ void main() {
     expect(find.text('已備妥 1 / 2'), findsOneWidget);
   });
 
-  testWidgets('A procedure is a card to read, with nothing to start', (
+  testWidgets('我要辦理: in progress on Home, tick every step, finish, stamp', (
     tester,
   ) async {
-    await mount(tester, '/actions/arc', const Size(375, 2400));
-    expect(find.text('先線上預約。'), findsOneWidget);
-    expect(find.text('我要辦理'), findsNothing);
+    await mount(tester, '/actions/arc', const Size(375, 3000));
+    // Read only until it is started: no tick boxes, nothing to finish.
+    expect(find.byKey(const Key('finish-action')), findsNothing);
+    await tap(tester, find.byKey(const Key('start-action')));
     expect(find.byKey(const Key('start-action')), findsNothing);
-    expect(find.text('辦理證件 · 從官方公告整理'), findsOneWidget);
-    // An old link to the removed progress page opens the procedure itself.
-    GoRouter.of(tester.element(find.byType(Scaffold).first))
-        .go('/actions/arc/progress');
+    // Finish is there but grey until every step is ticked.
+    bool canFinish() => tester
+        .widget<FilledButton>(find.byKey(const Key('finish-action')))
+        .enabled;
+    expect(canFinish(), isFalse);
+
+    // It leads Home while it is being done.
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+    router.go('/');
     await tester.pumpAndSettle();
-    expect(find.text('先線上預約。'), findsOneWidget);
+    expect(find.textContaining('目前辦理中', findRichText: true), findsOneWidget);
+    await tap(tester, find.byKey(const Key('home-in-progress-arc')));
+    expect(canFinish(), isFalse);
+
+    // Finish can be pressed only when every step is ticked.
+    var steps = 0;
+    while (find.byKey(Key('step-$steps')).evaluate().isNotEmpty) {
+      expect(canFinish(), isFalse);
+      await tap(tester, find.byKey(Key('step-$steps')));
+      steps++;
+    }
+    expect(steps, greaterThan(0));
+    await tap(tester, find.byKey(const Key('finish-action')));
+    expect(find.byKey(const Key('procedure-stamped')), findsOneWidget);
+    expect(find.text('已辦理'), findsOneWidget);
+
+    // Done: it is no longer on Home.
+    router.go('/');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('目前辦理中', findRichText: true), findsNothing);
   });
+
+  testWidgets(
+    'A procedure starts on its own page; old progress links open it',
+    (tester) async {
+      await mount(tester, '/actions/arc', const Size(375, 2400));
+      expect(find.text('先線上預約。'), findsOneWidget);
+      // 我要辦理 is back, but it keeps the student on this page: the steps get tick boxes.
+      expect(find.byKey(const Key('start-action')), findsOneWidget);
+      expect(find.text('辦理證件 · 從官方公告整理'), findsOneWidget);
+      // An old link to the removed progress page opens the procedure itself.
+      GoRouter.of(tester.element(find.byType(Scaffold).first))
+          .go('/actions/arc/progress');
+      await tester.pumpAndSettle();
+      expect(find.text('先線上預約。'), findsOneWidget);
+    },
+  );
 
   testWidgets('A whole card opens its post, not just the title', (
     tester,

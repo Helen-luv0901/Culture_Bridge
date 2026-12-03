@@ -122,10 +122,12 @@ class _ProcedureRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = BridgeScope.of(context);
     final read = vm.isRead('guide:${action.id}');
+    final stamped = vm.procedureStamped(action.id) != null;
     final meta = [
       vm.pair('辦理證件', 'Procedure'),
       if (action.publishedAt != null) formatDate(action.publishedAt),
       if (read) vm.pair('已看過', 'Read'),
+      if (stamped) vm.pair('已辦理', 'Done'),
     ].join(' · ');
     return InkWell(
       key: Key('procedure-row-${action.id}'),
@@ -155,6 +157,10 @@ class _ProcedureRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
+              if (stamped) ...[
+                const CheckDot(on: true, size: 24),
+                const SizedBox(width: 6),
+              ],
               const AppIcon('chevron', size: 18, color: Palette.control),
             ],
           ),
@@ -227,12 +233,37 @@ class _ActionDetailState extends State<_ActionDetail> {
       maxWidth: 760,
       children: [
         // Only as wide as the words (see ProcedureSection).
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(
-            vm.pair('辦理證件 · 從官方公告整理', 'Procedure · From official notices'),
-            style: mutedStyle.copyWith(fontSize: 13),
-          ),
+        Row(
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Palette.ink,
+                borderRadius: BorderRadius.circular(Radii.pill),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
+                child: Text(
+                  vm.pair('官方', 'Official'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    fontWeight: FontWeight.w700,
+                    color: Palette.onMoss,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                vm.pair('辦理證件 · 從官方公告整理', 'Procedure · From official notices'),
+                style: mutedStyle.copyWith(fontSize: 13),
+              ),
+            ),
+          ],
         ),
         PageTitle(action.title.of(vm.english)),
         if (description.isNotEmpty)
@@ -242,9 +273,18 @@ class _ActionDetailState extends State<_ActionDetail> {
           ),
         _KeyFacts(detail: detail),
         if (detail.steps.isNotEmpty)
-          _Steps(steps: detail.steps, sources: detail.sources),
+          _Steps(
+            actionId: action.id,
+            steps: detail.steps,
+            sources: detail.sources,
+          ),
         if (detail.documents.isNotEmpty)
           _Documents(actionId: action.id, documents: detail.documents),
+        _Finish(
+          actionId: action.id,
+          title: action.title,
+          steps: detail.steps.length,
+        ),
         _Sources(sources: detail.sources, checked: _checked(vm)),
         _RelatedFaqs(actionId: action.id),
       ],
@@ -371,53 +411,134 @@ class _Sources extends StatelessWidget {
 }
 
 class _Steps extends StatelessWidget {
-  const _Steps({required this.steps, required this.sources});
+  const _Steps({
+    required this.actionId,
+    required this.steps,
+    required this.sources,
+  });
+  final String actionId;
   final List<ActionStepInfo> steps;
   final List<SourceInfo> sources;
   @override
   Widget build(BuildContext context) {
     final vm = BridgeScope.of(context);
+    // Once the student pressed 我要辦理, each step has a round check to tick.
+    final progress = vm.procedureProgress(actionId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionLabel(vm.pair('步驟', 'Steps')),
-        const SizedBox(height: 12),
-        for (final step in steps)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Palette.high,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Palette.moss, width: 1.5),
-                  ),
-                  child: Text(
-                    '${step.position}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Palette.moss,
-                      height: 1,
-                    ),
+        SectionLabel(
+          vm.pair('步驟', 'Steps'),
+          note: progress == null
+              ? null
+              : vm.pair(
+                  '已完成 ${progress.done.length} / ${steps.length}',
+                  '${progress.done.length} of ${steps.length} done',
+                ),
+        ),
+        const SizedBox(height: 10),
+        Sheet(
+          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, step) in steps.indexed)
+                _StepRow(
+                  key: Key('step-$i'),
+                  step: step,
+                  sources: sources,
+                  color: Palette.tint(i),
+                  first: i == 0,
+                  last: i == steps.length - 1,
+                  done: progress?.done.contains(i),
+                  onTap: progress == null
+                      ? null
+                      : () => vm.toggleProcedureStep(actionId, i),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One step on the timeline: a numbered pill joined to the next by a line. [done] is null
+/// while the procedure is only being read; otherwise the row ends in a round check and the
+/// whole row ticks it.
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    super.key,
+    required this.step,
+    required this.sources,
+    required this.color,
+    required this.first,
+    required this.last,
+    required this.done,
+    required this.onTap,
+  });
+  final ActionStepInfo step;
+  final List<SourceInfo> sources;
+  final Color color;
+  final bool first;
+  final bool last;
+  final bool? done;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final vm = BridgeScope.of(context);
+    final ticked = done ?? false;
+    final row = Stack(
+      children: [
+        if (!(first && last))
+          Positioned(
+            left: 18.5,
+            width: 3,
+            top: first ? 26 : 0,
+            bottom: last ? null : 0,
+            height: last ? 26 : null,
+            child: const ColoredBox(color: Palette.oat),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: ticked ? Palette.muted : color,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                ),
+                child: Text(
+                  '${step.position}',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Palette.onMoss,
+                    height: 1,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         step.title.of(vm.english),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          height: 1.6,
+                          fontWeight: FontWeight.w700,
+                          height: 1.5,
+                          color: ticked ? Palette.muted : Palette.ink,
+                          decoration: ticked
+                              ? TextDecoration.lineThrough
+                              : TextDecoration.none,
                         ),
                       ),
                       if ((step.notesFor(vm.english) ?? '').isNotEmpty)
@@ -437,15 +558,115 @@ class _Steps extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
+              if (done != null) ...[
+                const SizedBox(width: 10),
+                Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: CheckDot(on: ticked),
+                ),
+                const SizedBox(width: 2),
               ],
-            ),
+            ],
           ),
+        ),
+      ],
+    );
+    if (onTap == null) return row;
+    return Semantics(
+      checked: ticked,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Radii.control),
+        child: row,
+      ),
+    );
+  }
+}
+
+/// Doing a procedure: 我要辦理 starts it (it then leads Home as "in progress" and its steps
+/// get round checks); 完成辦理 stays grey until every step is ticked, and pressing it marks
+/// the procedure done.
+class _Finish extends StatelessWidget {
+  const _Finish({
+    required this.actionId,
+    required this.title,
+    required this.steps,
+  });
+  final String actionId;
+  final Text2 title;
+  final int steps;
+  @override
+  Widget build(BuildContext context) {
+    final vm = BridgeScope.of(context);
+    final at = vm.procedureStamped(actionId);
+    if (at != null) {
+      return Sheet(
+        key: const Key('procedure-stamped'),
+        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+        child: Row(
+          children: [
+            const CheckDot(on: true, size: 34),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(vm.pair('已辦理', 'Done'), style: displayStyle(17)),
+                  Text(
+                    vm.pair(
+                      '${formatDate(at)} 完成',
+                      'Finished ${formatDate(at)}',
+                    ),
+                    style: mutedStyle,
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              key: const Key('procedure-unstamp'),
+              onPressed: () => vm.unstampProcedure(actionId),
+              child: Text(vm.pair('取消', 'Undo')),
+            ),
+          ],
+        ),
+      );
+    }
+    final progress = vm.procedureProgress(actionId);
+    if (progress == null) {
+      return FilledButton(
+        key: const Key('start-action'),
+        onPressed: () =>
+            vm.startProcedure(actionId, title: title, steps: steps),
+        child: Text(vm.pair('我要辦理', 'I am doing this')),
+      );
+    }
+    final left = steps - progress.done.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton(
+          key: const Key('finish-action'),
+          onPressed: left <= 0 ? () => vm.finishProcedure(actionId) : null,
+          child: Text(
+            left <= 0
+                ? vm.pair('完成辦理', 'Finish')
+                : vm.pair('完成辦理・還有 $left 個步驟', 'Finish · $left steps to go'),
+          ),
+        ),
+        Center(
+          child: TextButton(
+            key: const Key('cancel-action'),
+            onPressed: () => vm.cancelProcedure(actionId),
+            child: Text(vm.pair('取消辦理', 'Stop doing this')),
+          ),
+        ),
       ],
     );
   }
 }
 
-/// 要帶的文件: a checklist to tick before going.
+/// The documents to bring, each with a box to tick.
 class _Documents extends StatelessWidget {
   const _Documents({required this.actionId, required this.documents});
   final String actionId;

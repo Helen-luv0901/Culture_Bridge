@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../features/assistant_panel.dart';
 import '../features/explore_page.dart';
 import '../../domain/keys.dart';
-import '../features/post_cards.dart' show categoryName, startSharing;
+import '../features/post_cards.dart' show boardTint, categoryName, startSharing;
 import 'design_system.dart';
 import 'layout.dart';
 import 'motion.dart';
@@ -500,7 +500,14 @@ List<String> _navLabels(BuildContext context) {
   ];
 }
 
-class _Sidebar extends StatelessWidget {
+// The sidebar's sliding selection is adapted from:
+// From Uiverse.io by Yaya12085 - https://uiverse.io/Yaya12085/orange-eagle-19
+// MIT License, Copyright (c) Yaya12085 (Yaya Mohamed)
+//
+// As there: one coloured block sits behind the options and slides (.15s ease) to the
+// chosen one, whose label turns white. Here the options run down the sidebar, so the
+// block moves vertically, and it is measured from the chosen row instead of a fixed third.
+class _Sidebar extends StatefulWidget {
   const _Sidebar({
     required this.compact,
     required this.index,
@@ -514,10 +521,38 @@ class _Sidebar extends StatelessWidget {
   final ValueChanged<int> onTap;
   final Uri uri;
   @override
+  State<_Sidebar> createState() => _SidebarState();
+}
+
+class _SidebarState extends State<_Sidebar> {
+  final _stack = GlobalKey();
+  final _rows = <String, GlobalKey>{};
+  Rect? _chosen;
+
+  GlobalKey _row(String id) => _rows.putIfAbsent(id, GlobalKey.new);
+
+  /// Where the chosen row sits inside the list, read after layout.
+  void _measure(String? id) {
+    final box = id == null
+        ? null
+        : _rows[id]?.currentContext?.findRenderObject() as RenderBox?;
+    final stack = _stack.currentContext?.findRenderObject() as RenderBox?;
+    final rect = box == null || stack == null || !box.hasSize
+        ? null
+        : box.localToGlobal(Offset.zero, ancestor: stack) & box.size;
+    if (rect != _chosen && mounted) setState(() => _chosen = rect);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final vm = BridgeScope.of(context);
     final labels = _navLabels(context);
+    final compact = widget.compact;
+    final uri = widget.uri;
     final board = uri.path == '/explore' ? uri.queryParameters['cat'] : null;
+    final chosenId = board != null ? 'board-$board' : 'nav-${widget.index}';
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure(chosenId));
+    final chosen = _chosen;
     return Container(
       key: const Key('desktop-navigation'),
       width: compact ? 76 : 232,
@@ -531,42 +566,74 @@ class _Sidebar extends StatelessWidget {
           vertical: compact ? 16 : 20,
           horizontal: compact ? 10 : 12,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Stack(
+          key: _stack,
           children: [
-            for (int i = 0; i < AppShell.tabs.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: _SidebarItem(
-                  key: Key('nav-$i'),
-                  icon: AppShell.icons[i],
-                  label: labels[i],
-                  selected: index == i && board == null,
-                  compact: compact,
-                  onTap: () => onTap(i),
-                ),
-              ),
-            if (!compact) ...[
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 14),
-                child: Divider(height: 1),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                child: Semantics(
-                  header: true,
-                  child: Text(vm.pair('所有看板', 'All boards'), style: labelStyle),
-                ),
-              ),
-              for (final key in categoryLabels.keys)
-                if (key != 'all' && key != 'official')
-                  _BoardItem(
-                    key: Key('side-board-$key'),
-                    label: categoryName(vm, key),
-                    selected: board == key,
-                    onTap: () => context.go('/explore?cat=$key'),
+            if (chosen != null)
+              AnimatedPositioned(
+                key: const Key('side-selection'),
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.ease,
+                left: chosen.left,
+                top: chosen.top,
+                width: chosen.width,
+                height: chosen.height,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Palette.moss,
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
                   ),
-            ],
+                ),
+              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (int i = 0; i < AppShell.tabs.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: KeyedSubtree(
+                      key: _row('nav-$i'),
+                      child: _SidebarItem(
+                        key: Key('nav-$i'),
+                        icon: AppShell.icons[i],
+                        label: labels[i],
+                        selected: widget.index == i && board == null,
+                        compact: compact,
+                        onTap: () => widget.onTap(i),
+                      ),
+                    ),
+                  ),
+                if (!compact) ...[
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 14),
+                    child: Divider(height: 1),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        vm.pair('所有看板', 'All boards'),
+                        style: labelStyle,
+                      ),
+                    ),
+                  ),
+                  for (final key in categoryLabels.keys)
+                    if (key != 'all' && key != 'official')
+                      KeyedSubtree(
+                        key: _row('board-$key'),
+                        child: _BoardItem(
+                          key: Key('side-board-$key'),
+                          icon: boardIcon(key),
+                          tint: boardTint(key),
+                          label: categoryName(vm, key),
+                          selected: board == key,
+                          onTap: () => context.go('/explore?cat=$key'),
+                        ),
+                      ),
+                ],
+              ],
+            ),
           ],
         ),
       ),
@@ -590,14 +657,15 @@ class _SidebarItem extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    final color = selected ? Palette.ink : Palette.muted;
+    // The page you are on is a purple row with white on it; the rest stay quiet.
+    final color = selected ? Palette.onMoss : Palette.muted;
     final weight = selected ? FontWeight.w700 : FontWeight.w400;
     return Semantics(
       selected: selected,
       button: true,
       label: label,
       child: Material(
-        color: selected ? Palette.chip : Colors.transparent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: FocusInk(
           customBorder: RoundedRectangleBorder(
@@ -605,6 +673,7 @@ class _SidebarItem extends StatelessWidget {
           ),
           ringRadius: const BorderRadius.all(Radius.circular(10)),
           onTap: onTap,
+          inkColor: Palette.moss,
           child: ExcludeSemantics(
             child: compact
                 ? ConstrainedBox(
@@ -652,7 +721,7 @@ class _SidebarItem extends StatelessWidget {
                               label,
                               style: TextStyle(
                                 fontSize: 15,
-                                color: Palette.ink,
+                                color: selected ? Palette.onMoss : Palette.ink,
                                 fontWeight: weight,
                               ),
                             ),
@@ -672,10 +741,14 @@ class _SidebarItem extends StatelessWidget {
 class _BoardItem extends StatelessWidget {
   const _BoardItem({
     super.key,
+    required this.icon,
+    required this.tint,
     required this.label,
     required this.selected,
     required this.onTap,
   });
+  final String icon;
+  final Color tint;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -685,7 +758,7 @@ class _BoardItem extends StatelessWidget {
     button: true,
     label: label,
     child: Material(
-      color: selected ? Palette.chip : Colors.transparent,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(10),
       child: FocusInk(
         customBorder: RoundedRectangleBorder(
@@ -693,6 +766,7 @@ class _BoardItem extends StatelessWidget {
         ),
         ringRadius: const BorderRadius.all(Radius.circular(10)),
         onTap: onTap,
+        inkColor: Palette.moss,
         child: ExcludeSemantics(
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
@@ -700,21 +774,19 @@ class _BoardItem extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: selected ? Palette.moss : Palette.edge,
-                      shape: BoxShape.circle,
-                    ),
+                  AppIcon(
+                    icon,
+                    size: 19,
+                    color: selected ? Palette.onMoss : tint,
+                    strokeWidth: 2,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Text(
                       label,
                       style: TextStyle(
                         fontSize: 14,
-                        color: Palette.ink,
+                        color: selected ? Palette.onMoss : Palette.ink,
                         fontWeight: selected
                             ? FontWeight.w700
                             : FontWeight.w400,
@@ -741,6 +813,9 @@ class AppIconSlot extends StatelessWidget {
     child: child,
   );
 }
+
+/// The write button is round.
+const _shareArch = BorderRadius.all(Radius.circular(Radii.pill));
 
 class _BottomTabs extends StatefulWidget {
   const _BottomTabs({required this.index, required this.onTap});
@@ -883,7 +958,10 @@ class _BottomTabsState extends State<_BottomTabs>
                         fontSize: 11,
                         height: 1.2,
                         color: on ? Palette.ink : Palette.muted,
-                        fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                        // Regular for both: at 11px the bold strokes rasterise so thin
+                        // on Linux that the label measures as low contrast. The pill
+                        // and the darker ink mark the current tab.
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
                   ],
@@ -897,12 +975,22 @@ class _BottomTabsState extends State<_BottomTabs>
 
     return Material(
       key: const Key('mobile-navigation'),
-      color: Palette.nav,
+      color: Palette.paper,
       child: SafeArea(
         top: false,
         child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+          clipBehavior: Clip.antiAlias,
           decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: Palette.edge)),
+            color: Palette.nav,
+            borderRadius: BorderRadius.all(Radius.circular(30)),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x1F111114),
+                blurRadius: 24,
+                offset: Offset(0, 8),
+              ),
+            ],
           ),
           child: Stack(
             key: _bar,
@@ -912,12 +1000,16 @@ class _BottomTabsState extends State<_BottomTabs>
                   animation: _motion,
                   builder: (context, child) =>
                       Positioned.fromRect(rect: _shown!, child: child!),
-                  child: IgnorePointer(
+                  // The current tab's icon sits on a pale pill (it slides from tab to tab):
+                  // drawn inside the icon's own box, so it is always centred on it.
+                  child: const IgnorePointer(
                     child: DecoratedBox(
-                      key: const Key('nav-indicator'),
+                      key: Key('nav-indicator'),
                       decoration: BoxDecoration(
                         color: Palette.paleMoss,
-                        borderRadius: BorderRadius.circular(Radii.pill),
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(Radii.pill),
+                        ),
                       ),
                     ),
                   ),
@@ -934,25 +1026,29 @@ class _BottomTabsState extends State<_BottomTabs>
                         child: Semantics(
                           button: true,
                           label: vm.pair('發文', 'Write a post'),
-                          child: Material(
-                            color: Palette.moss,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: InkWell(
-                              key: const Key('nav-share'),
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () => startSharing(context),
-                              child: const ExcludeSemantics(
-                                child: SizedBox(
-                                  width: 52,
-                                  height: 44,
-                                  child: Center(
-                                    child: AppIcon(
-                                      'add',
-                                      size: 22,
-                                      color: Palette.onMoss,
-                                      strokeWidth: 2.4,
+                          child: RaisedEdge(
+                            raised: true,
+                            radius: _shareArch,
+                            child: Material(
+                              color: Palette.moss,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: _shareArch,
+                              ),
+                              child: InkWell(
+                                key: const Key('nav-share'),
+                                borderRadius: _shareArch,
+                                onTap: () => startSharing(context),
+                                child: const ExcludeSemantics(
+                                  child: SizedBox(
+                                    width: 46,
+                                    height: 46,
+                                    child: Center(
+                                      child: AppIcon(
+                                        'add',
+                                        size: 22,
+                                        color: Palette.onMoss,
+                                        strokeWidth: 2.4,
+                                      ),
                                     ),
                                   ),
                                 ),

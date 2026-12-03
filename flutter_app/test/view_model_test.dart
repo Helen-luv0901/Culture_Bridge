@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:culture_bridge/data/preferences_repository.dart';
 import 'package:culture_bridge/domain/api_models.dart';
 import 'package:culture_bridge/domain/keys.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_helpers.dart';
 
@@ -323,5 +325,17 @@ void main() {
     hold.complete();
     await loading;
     expect(app.vm.mine.data, isNull);
+  });
+
+  test('A stamped procedure is remembered on the device', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalPreferencesRepository(
+      await SharedPreferences.getInstance(),
+    );
+    final when = DateTime(2026, 12, 3, 9, 30);
+    await store.saveStampedProcedures({'arc': when, 'with|bar': when});
+    expect(store.stampedProcedures, {'arc': when, 'with|bar': when});
+    await store.saveStampedProcedures({});
+    expect(store.stampedProcedures, isEmpty);
   });
 }
