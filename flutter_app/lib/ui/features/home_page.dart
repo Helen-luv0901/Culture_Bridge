@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../domain/api_models.dart';
 import '../../domain/keys.dart';
+import '../../domain/models.dart';
 import '../core/design_system.dart';
 import '../core/layout.dart';
 import '../core/loading.dart';
+import 'action_pages.dart';
 import 'assistant_panel.dart';
 import 'post_cards.dart';
 
@@ -26,6 +28,9 @@ class _HomePageState extends State<HomePage> {
     return FlowBody(
       gap: 22,
       children: [
+        // What the student is in the middle of comes first.
+        for (final entry in vm.proceduresInProgress)
+          _InProgress(id: entry.key, progress: entry.value),
         // Asking is the first thing on the page: it opens the assistant.
         Material(
           color: Palette.high,
@@ -205,6 +210,78 @@ class _Feed extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// A procedure the student is doing, at the top of Home: its name and how far along it is.
+/// Tapping it opens the procedure.
+class _InProgress extends StatelessWidget {
+  const _InProgress({required this.id, required this.progress});
+  final String id;
+  final ProcedureProgress progress;
+  @override
+  Widget build(BuildContext context) {
+    final vm = BridgeScope.of(context);
+    final done = progress.done.length, total = progress.total;
+    return NoteCard(
+      key: Key('home-in-progress-$id'),
+      borderColor: Palette.moss,
+      onTap: () => openProcedure(context, id),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Palette.paleMoss,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
+                    child: Text(
+                      vm.pair('目前辦理中', 'In progress'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        fontWeight: FontWeight.w700,
+                        color: Palette.mossDeep,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(progress.title(vm.english), style: displayStyle(17)),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                  child: LinearProgressIndicator(
+                    value: total == 0 ? 1 : done / total,
+                    minHeight: 8,
+                    backgroundColor: Palette.paleMoss,
+                    color: Palette.moss,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  vm.pair(
+                    '已完成 $done / $total 個步驟',
+                    '$done of $total steps done',
+                  ),
+                  style: mutedStyle,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const AppIcon('chevron', size: 18, color: Palette.control),
+        ],
+      ),
     );
   }
 }

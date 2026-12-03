@@ -907,8 +907,7 @@ class PageTitle extends StatelessWidget {
   );
 }
 
-/// The bridge's arc from the logo, drawn as a short line: under page titles and over the
-/// current tab. Decoration only.
+/// The bridge's arc from the logo, drawn as a short line under page titles. Decoration only.
 class BridgeArc extends StatelessWidget {
   const BridgeArc({super.key, this.width = 64});
   final double width;
@@ -921,12 +920,9 @@ class BridgeArc extends StatelessWidget {
   );
 }
 
-/// Paints one arc across its box, bowing upward; [lift] raises it above the box (the tab bar
-/// draws it over the icon, not through it).
+/// Paints one arc across its box, bowing upward and symmetric about its centre.
 class BridgeArcPainter extends CustomPainter {
-  const BridgeArcPainter({this.lift = 0, this.inset = 0});
-  final double lift;
-  final double inset;
+  const BridgeArcPainter();
   @override
   void paint(Canvas canvas, Size size) {
     final stroke = Paint()
@@ -934,20 +930,23 @@ class BridgeArcPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
-    final left = size.width * inset, right = size.width * (1 - inset);
-    final base = lift == 0 ? size.height - 1.5 : -lift;
-    final rise = lift == 0 ? size.height * 2 - 3 : 11.0;
+    // Inset by half the stroke so the round ends stay inside the box.
+    final base = size.height - 1.5;
     canvas.drawPath(
       Path()
-        ..moveTo(left, base)
-        ..quadraticBezierTo(size.width / 2, base - rise, right, base),
+        ..moveTo(1.5, base)
+        ..quadraticBezierTo(
+          size.width / 2,
+          base - (size.height * 2 - 3),
+          size.width - 1.5,
+          base,
+        ),
       stroke,
     );
   }
 
   @override
-  bool shouldRepaint(BridgeArcPainter old) =>
-      old.lift != lift || old.inset != inset;
+  bool shouldRepaint(BridgeArcPainter old) => false;
 }
 
 /// A vertical list with even gaps, capped to a comfortable reading width.

@@ -52,6 +52,15 @@ class MemoryPreferences implements PreferencesRepository {
   Future<void> saveStampedProcedures(Map<String, DateTime> stamped) async {
     stampedProcedures = {...stamped};
   }
+
+  @override
+  Map<String, ProcedureProgress> procedureProgress = {};
+  @override
+  Future<void> saveProcedureProgress(
+    Map<String, ProcedureProgress> progress,
+  ) async {
+    procedureProgress = {...progress};
+  }
 }
 
 MessageCatalog loadMessages() => MessageCatalog(

@@ -77,6 +77,7 @@ class BridgeViewModel extends _BridgeCore
     _read = preferences.readIds;
     _savedFaqs = preferences.savedFaqs;
     _stamped = preferences.stampedProcedures;
+    _inProgress = preferences.procedureProgress;
     _wasSignedIn = auth.signedIn;
     auth.addListener(_onAuthChanged);
   }

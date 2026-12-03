@@ -87,3 +87,47 @@ class ShareDraft {
     resumesId: json['resumesId'] as String?,
   );
 }
+
+/// A procedure the student said they are doing (我要辦理), kept on the device: its name in
+/// both languages, how many steps it has, and which of them are ticked.
+@immutable
+class ProcedureProgress {
+  const ProcedureProgress({
+    required this.zh,
+    required this.en,
+    required this.total,
+    this.done = const {},
+  });
+  factory ProcedureProgress.fromJson(Map<String, dynamic> json) =>
+      ProcedureProgress(
+        zh: json['zh'] as String? ?? '',
+        en: json['en'] as String? ?? '',
+        total: json['total'] as int? ?? 0,
+        done: {
+          for (final step in json['done'] as List? ?? const [])
+            if (step is int) step,
+        },
+      );
+  final String zh;
+  final String en;
+  final int total;
+  final Set<int> done;
+
+  String title(bool english) =>
+      (english && en.isNotEmpty) || zh.isEmpty ? en : zh;
+  bool get complete => done.length >= total;
+
+  /// The same progress with [step] ticked, or unticked if it was.
+  ProcedureProgress toggled(int step) {
+    final next = {...done};
+    if (!next.remove(step)) next.add(step);
+    return ProcedureProgress(zh: zh, en: en, total: total, done: next);
+  }
+
+  Map<String, dynamic> toJson() => {
+    'zh': zh,
+    'en': en,
+    'total': total,
+    'done': done.toList()..sort(),
+  };
+}

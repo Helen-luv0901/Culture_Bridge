@@ -50,4 +50,48 @@ mixin _BridgeProcedures on _BridgeCore {
     unawaited(preferences.saveStampedProcedures(_stamped));
     notifyListeners();
   }
+
+  /// Procedures the student is doing (pressed 我要辦理), with the steps ticked so far;
+  /// remembered on this device. Home lists them first, the latest on top.
+  Map<String, ProcedureProgress> _inProgress = {};
+  List<MapEntry<String, ProcedureProgress>> get proceduresInProgress =>
+      _inProgress.entries.toList().reversed.toList();
+  ProcedureProgress? procedureProgress(String actionId) =>
+      _inProgress[actionId];
+
+  void _saveProgress() {
+    unawaited(preferences.saveProcedureProgress(_inProgress));
+    notifyListeners();
+  }
+
+  void startProcedure(
+    String actionId, {
+    required Text2 title,
+    required int steps,
+  }) {
+    _inProgress[actionId] = ProcedureProgress(
+      zh: title.zh,
+      en: title.en,
+      total: steps,
+    );
+    _saveProgress();
+  }
+
+  void toggleProcedureStep(String actionId, int step) {
+    final progress = _inProgress[actionId];
+    if (progress == null) return;
+    _inProgress[actionId] = progress.toggled(step);
+    _saveProgress();
+  }
+
+  void cancelProcedure(String actionId) {
+    if (_inProgress.remove(actionId) != null) _saveProgress();
+  }
+
+  /// Every step is ticked: the procedure leaves Home and gets its stamp.
+  void finishProcedure(String actionId) {
+    _inProgress.remove(actionId);
+    unawaited(preferences.saveProcedureProgress(_inProgress));
+    stampProcedure(actionId);
+  }
 }

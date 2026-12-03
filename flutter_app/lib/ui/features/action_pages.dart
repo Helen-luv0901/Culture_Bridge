@@ -246,13 +246,17 @@ class _ActionDetailState extends State<_ActionDetail> {
           ),
         _KeyFacts(detail: detail),
         if (detail.steps.isNotEmpty)
-          _Steps(steps: detail.steps, sources: detail.sources),
+          _Steps(
+            actionId: action.id,
+            steps: detail.steps,
+            sources: detail.sources,
+          ),
         if (detail.documents.isNotEmpty)
           _Documents(actionId: action.id, documents: detail.documents),
         _Finish(
           actionId: action.id,
-          title: action.title.of(vm.english),
-          documents: detail.documents.length,
+          title: action.title,
+          steps: detail.steps.length,
         ),
         _Sources(sources: detail.sources, checked: _checked(vm)),
         _RelatedFaqs(actionId: action.id),
@@ -380,78 +384,165 @@ class _Sources extends StatelessWidget {
 }
 
 class _Steps extends StatelessWidget {
-  const _Steps({required this.steps, required this.sources});
+  const _Steps({
+    required this.actionId,
+    required this.steps,
+    required this.sources,
+  });
+  final String actionId;
   final List<ActionStepInfo> steps;
   final List<SourceInfo> sources;
   @override
   Widget build(BuildContext context) {
     final vm = BridgeScope.of(context);
+    // Once the student pressed 我要辦理, each step has a box to tick.
+    final progress = vm.procedureProgress(actionId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionLabel(vm.pair('步驟', 'Steps')),
+        SectionLabel(
+          vm.pair('步驟', 'Steps'),
+          note: progress == null
+              ? null
+              : vm.pair(
+                  '已完成 ${progress.done.length} / ${steps.length}',
+                  '${progress.done.length} of ${steps.length} done',
+                ),
+        ),
         const SizedBox(height: 12),
-        for (final step in steps)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Palette.high,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Palette.moss, width: 1.5),
-                  ),
-                  child: Text(
-                    '${step.position}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Palette.moss,
-                      height: 1,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        step.title.of(vm.english),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          height: 1.6,
-                        ),
-                      ),
-                      if ((step.notesFor(vm.english) ?? '').isNotEmpty)
-                        ExpandableText(
-                          withoutCitations(step.notesFor(vm.english)!, sources),
-                          maxLines: 2,
-                          style: mutedStyle.copyWith(fontSize: 14),
-                        ),
-                      if (step.recentStuckCount > 0)
-                        Text(
-                          '${step.recentStuckCount} ${vm.t('recentStuck')}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Palette.brickDeep,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+        for (final (i, step) in steps.indexed)
+          _StepRow(
+            key: Key('step-$i'),
+            step: step,
+            sources: sources,
+            done: progress?.done.contains(i),
+            onTap: progress == null
+                ? null
+                : () => vm.toggleProcedureStep(actionId, i),
           ),
       ],
     );
   }
+}
+
+/// One step. [done] is null while the procedure is only being read; otherwise the row has
+/// a tick box and the whole row ticks it.
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    super.key,
+    required this.step,
+    required this.sources,
+    required this.done,
+    required this.onTap,
+  });
+  final ActionStepInfo step;
+  final List<SourceInfo> sources;
+  final bool? done;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final vm = BridgeScope.of(context);
+    final ticked = done ?? false;
+    final row = Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (done != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: _TickBox(ticked: ticked),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Palette.high,
+              shape: BoxShape.circle,
+              border: Border.all(color: Palette.moss, width: 1.5),
+            ),
+            child: Text(
+              '${step.position}',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Palette.moss,
+                height: 1,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  step.title.of(vm.english),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    height: 1.6,
+                    color: ticked ? Palette.muted : Palette.ink,
+                    decoration: ticked
+                        ? TextDecoration.lineThrough
+                        : TextDecoration.none,
+                  ),
+                ),
+                if ((step.notesFor(vm.english) ?? '').isNotEmpty)
+                  ExpandableText(
+                    withoutCitations(step.notesFor(vm.english)!, sources),
+                    maxLines: 2,
+                    style: mutedStyle.copyWith(fontSize: 14),
+                  ),
+                if (step.recentStuckCount > 0)
+                  Text(
+                    '${step.recentStuckCount} ${vm.t('recentStuck')}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Palette.brickDeep,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return Semantics(
+      checked: ticked,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Radii.control),
+        child: row,
+      ),
+    );
+  }
+}
+
+/// A square tick box, as on the documents list.
+class _TickBox extends StatelessWidget {
+  const _TickBox({required this.ticked});
+  final bool ticked;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 22,
+    height: 22,
+    decoration: BoxDecoration(
+      color: ticked ? Palette.moss : Palette.high,
+      borderRadius: BorderRadius.circular(5),
+      border: Border.all(
+        color: ticked ? Palette.moss : Palette.control,
+        width: 1.5,
+      ),
+    ),
+    child: ticked
+        ? const Icon(Icons.check, size: 17, color: Palette.onMoss)
+        : null,
+  );
 }
 
 /// The small stamp on a finished procedure's row.
@@ -471,17 +562,18 @@ class _MiniSeal extends StatelessWidget {
   );
 }
 
-/// The end of a procedure: once every document is ticked, the student stamps it as done,
-/// like the entry stamp in a passport.
+/// Doing a procedure: 我要辦理 starts it (it then leads Home as "in progress" and its steps
+/// get tick boxes); when every step is ticked 完成辦理 appears, and pressing it stamps the
+/// procedure as done, like the entry stamp in a passport.
 class _Finish extends StatelessWidget {
   const _Finish({
     required this.actionId,
     required this.title,
-    required this.documents,
+    required this.steps,
   });
   final String actionId;
-  final String title;
-  final int documents;
+  final Text2 title;
+  final int steps;
   @override
   Widget build(BuildContext context) {
     final vm = BridgeScope.of(context);
@@ -499,7 +591,10 @@ class _Finish extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              vm.pair('辦好了：$title', 'Done: $title'),
+              vm.pair(
+                '辦好了：${title.of(vm.english)}',
+                'Done: ${title.of(vm.english)}',
+              ),
               style: displayStyle(16),
               textAlign: TextAlign.center,
             ),
@@ -512,27 +607,42 @@ class _Finish extends StatelessWidget {
         ),
       );
     }
-    final left = documents - vm.documentsReady(actionId);
+    final progress = vm.procedureProgress(actionId);
+    if (progress == null) {
+      return FilledButton(
+        key: const Key('start-action'),
+        onPressed: () =>
+            vm.startProcedure(actionId, title: title, steps: steps),
+        child: Text(vm.pair('我要辦理', 'I am doing this')),
+      );
+    }
+    final left = steps - progress.done.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FilledButton(
-          key: const Key('procedure-stamp'),
-          onPressed: left > 0 ? null : () => vm.stampProcedure(actionId),
-          child: Text(vm.pair('全部辦好了，蓋章', 'All done, stamp it')),
-        ),
-        if (left > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              vm.pair(
-                '還有 $left 份文件沒勾。都備妥、辦完之後就能蓋章。',
-                '$left documents are still unticked. Tick them all and finish, then stamp.',
-              ),
-              style: mutedStyle,
-              textAlign: TextAlign.center,
+        if (left <= 0)
+          FilledButton(
+            key: const Key('finish-action'),
+            onPressed: () => vm.finishProcedure(actionId),
+            child: Text(vm.pair('完成辦理', 'Finish')),
+          )
+        else
+          Text(
+            key: const Key('action-progress-note'),
+            vm.pair(
+              '辦理中：還有 $left 個步驟。每個步驟都打勾之後，這裡會出現「完成辦理」。',
+              'In progress: $left steps to go. Tick every step and Finish appears here.',
             ),
+            style: mutedStyle.copyWith(fontSize: 14),
+            textAlign: TextAlign.center,
           ),
+        Center(
+          child: TextButton(
+            key: const Key('cancel-action'),
+            onPressed: () => vm.cancelProcedure(actionId),
+            child: Text(vm.pair('取消辦理', 'Stop doing this')),
+          ),
+        ),
       ],
     );
   }

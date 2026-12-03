@@ -25,6 +25,10 @@ abstract class PreferencesRepository {
   /// Procedures the student stamped as done on this device, and when.
   Map<String, DateTime> get stampedProcedures;
   Future<void> saveStampedProcedures(Map<String, DateTime> stamped);
+
+  /// Procedures in progress on this device (我要辦理), oldest first.
+  Map<String, ProcedureProgress> get procedureProgress;
+  Future<void> saveProcedureProgress(Map<String, ProcedureProgress> progress);
 }
 
 class LocalPreferencesRepository implements PreferencesRepository {
@@ -105,5 +109,36 @@ class LocalPreferencesRepository implements PreferencesRepository {
       for (final entry in stamped.entries)
         '${entry.value.toIso8601String()}|${entry.key}',
     ]);
+  }
+
+  @override
+  Map<String, ProcedureProgress> get procedureProgress {
+    try {
+      final stored = jsonDecode(
+        preferences.getString('procedureProgress') ?? '{}',
+      ) as Map<String, dynamic>;
+      return {
+        for (final entry in stored.entries)
+          entry.key: ProcedureProgress.fromJson(
+            entry.value as Map<String, dynamic>,
+          ),
+      };
+    } on FormatException {
+      return {};
+    } on TypeError {
+      return {};
+    }
+  }
+
+  @override
+  Future<void> saveProcedureProgress(
+    Map<String, ProcedureProgress> progress,
+  ) async {
+    await preferences.setString(
+      'procedureProgress',
+      jsonEncode({
+        for (final entry in progress.entries) entry.key: entry.value.toJson(),
+      }),
+    );
   }
 }

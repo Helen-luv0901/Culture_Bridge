@@ -918,11 +918,18 @@ class _BottomTabsState extends State<_BottomTabs>
                   animation: _motion,
                   builder: (context, child) =>
                       Positioned.fromRect(rect: _shown!, child: child!),
-                  // The current tab sits under the bridge's arc (it slides from tab to tab).
+                  // The current tab's icon sits on a pale arch (it slides from tab to tab):
+                  // drawn inside the icon's own box, so it is always centred on it.
                   child: const IgnorePointer(
-                    child: CustomPaint(
+                    child: DecoratedBox(
                       key: Key('nav-indicator'),
-                      painter: BridgeArcPainter(lift: 1, inset: .1),
+                      decoration: BoxDecoration(
+                        color: Palette.paleMoss,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(13),
+                          bottom: Radius.circular(5),
+                        ),
+                      ),
                     ),
                   ),
                 ),
