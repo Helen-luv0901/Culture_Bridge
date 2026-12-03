@@ -170,12 +170,12 @@ class StudentPostCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 6, 2),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // The board's icon: only its line carries the board's colour.
+            // The board's icon, in the middle of the row's height: only its line carries
+            // the board's colour.
             ExcludeSemantics(
               child: Padding(
-                padding: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: AppIcon(
                   boardIcon(item.categoryKey),
                   size: 28,
