@@ -36,15 +36,18 @@ mixin _BridgeProcedures on _BridgeCore {
     notifyListeners();
   }
 
-  /// Procedures the student stamped as done, and when (kept while the app is open).
-  final Map<String, DateTime> _stamped = {};
+  /// Procedures the student stamped as done, and when; remembered on this device.
+  Map<String, DateTime> _stamped = {};
   DateTime? procedureStamped(String actionId) => _stamped[actionId];
   void stampProcedure(String actionId, {DateTime? at}) {
     _stamped[actionId] = at ?? DateTime.now();
+    unawaited(preferences.saveStampedProcedures(_stamped));
     notifyListeners();
   }
 
   void unstampProcedure(String actionId) {
-    if (_stamped.remove(actionId) != null) notifyListeners();
+    if (_stamped.remove(actionId) == null) return;
+    unawaited(preferences.saveStampedProcedures(_stamped));
+    notifyListeners();
   }
 }

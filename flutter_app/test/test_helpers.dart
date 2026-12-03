@@ -45,6 +45,13 @@ class MemoryPreferences implements PreferencesRepository {
   Future<void> saveAiNoticeSeen() async {
     aiNoticeSeen = true;
   }
+
+  @override
+  Map<String, DateTime> stampedProcedures = {};
+  @override
+  Future<void> saveStampedProcedures(Map<String, DateTime> stamped) async {
+    stampedProcedures = {...stamped};
+  }
 }
 
 MessageCatalog loadMessages() => MessageCatalog(
